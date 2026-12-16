@@ -324,11 +324,11 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* 3. BOTTOM NAVIGATION BAR (All Categories + Nav Links) */}
+     {/* 3. BOTTOM NAVIGATION BAR (All Categories left, Nav Links centered) */}
       <div className="hidden md:block border-b border-border bg-card">
-        <div className="container-page flex h-12 items-center gap-8">
-          {/* All Categories Dropdown Button */}
-          <div className="relative">
+        <div className="container-page relative flex h-12 items-center">
+          {/* All Categories Dropdown Button (Left) */}
+          <div className="relative z-10 shrink-0">
             <button
               onClick={() => setCatMenuOpen((prev) => !prev)}
               className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-foreground hover:text-brand transition"
@@ -363,8 +363,8 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Horizontal Nav Links */}
-          <nav className="flex items-center gap-7">
+          {/* Horizontal Nav Links (Exact Center) */}
+          <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-7">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (

@@ -33,20 +33,18 @@ const slides: Slide[] = [
       "Discover verified pre-owned electronics, furniture, bikes, and books from real people in your city—with secure online payments.",
     primaryCta: { label: "Start Selling", href: "/register?role=seller" },
     secondaryCta: { label: "Explore Listings", href: "/listings" },
-    image:
-      "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1400&q=80",
+    image: "/images/banner1.jpeg",
   },
   {
     id: 2,
     badge: "Verified Sellers & Escrow Flow",
-    title: "Upgrade Your Tech,",
+    title: "Upgrade Your Home",
     highlight: "Spend Less.",
     description:
-      "Shop admin-approved phones, laptops, and audio gear at fair prices with buyer reviews and trusted seller ratings.",
-    primaryCta: { label: "Browse Electronics", href: "/listings?category=cat_electronics" },
+      "Shop admin-approved furniture, appliances, and home essentials at fair prices with trusted seller ratings.",
+    primaryCta: { label: "Browse Furniture", href: "/listings?category=cat_furniture" },
     secondaryCta: { label: "Start Selling", href: "/register?role=seller" },
-    image:
-      "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1400&q=80",
+    image: "/images/banner2.jpeg",
   },
   {
     id: 3,
@@ -54,11 +52,10 @@ const slides: Slide[] = [
     title: "Find Exact Deals,",
     highlight: "In Seconds.",
     description:
-      "Tell Bechedaw AI what you need and your budget—get matched with live, available listings in Dhaka, Chattogram, and beyond.",
+      "Tell Bechedaw AI what you need and your budget—get matched with live, available listings across Bangladesh.",
     primaryCta: { label: "Explore Listings", href: "/listings" },
     secondaryCta: { label: "Become a Seller", href: "/become-seller" },
-    image:
-      "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=1400&q=80",
+    image: "/images/banner3.jpeg",
   },
 ];
 
@@ -80,28 +77,28 @@ export default function HeroBanner() {
 
   return (
     <section
-      className="relative w-full overflow-hidden bg-[#0b2e16]"
+      className="relative w-full min-h-[440px] sm:min-h-[480px] lg:min-h-[520px] overflow-hidden bg-[#f8fafc]"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
       <div className="relative h-[440px] sm:h-[480px] lg:h-[520px] w-full">
-        <AnimatePresence mode="wait">
+        {/* Background Crossfade (No mode="wait" so zero flash!) */}
+        <AnimatePresence initial={false}>
           <motion.div
             key={slide.id}
-            initial={{ opacity: 0, scale: 1.03 }}
+            initial={{ opacity: 0, scale: 1.02 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.55, ease: "easeOut" }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-0"
           >
-            {/* Background Image */}
             <img
               src={slide.image}
               alt={slide.title}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-right"
             />
-            {/* Forest Green Overlay Gradient */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#07210f]/95 via-[#0d4a1f]/80 to-[#07210f]/45" />
+            {/* Soft light fade on the left for crisp dark text */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#f8fafc]/95 via-[#f8fafc]/20 to-transparent" />
           </motion.div>
         </AnimatePresence>
 
@@ -110,26 +107,26 @@ export default function HeroBanner() {
           <AnimatePresence mode="wait">
             <motion.div
               key={slide.id}
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.4 }}
-              className="max-w-2xl text-white"
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="max-w-xl text-slate-900"
             >
               {/* Pill Badge */}
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5 text-brand-lime" />
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3.5 py-1.5 text-xs font-semibold text-brand backdrop-blur-sm">
+                <Sparkles className="h-3.5 w-3.5" />
                 <span>{slide.badge}</span>
               </div>
 
               {/* Main Heading */}
               <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
                 {slide.title}{" "}
-                <span className="text-brand-lime">{slide.highlight}</span>
+                <span className="text-brand">{slide.highlight}</span>
               </h1>
 
               {/* Subtitle */}
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-base">
+              <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-base">
                 {slide.description}
               </p>
 
@@ -137,27 +134,27 @@ export default function HeroBanner() {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href={slide.primaryCta.href}
-                  className="inline-flex items-center gap-2 rounded-full bg-brand-lime px-6 py-3 text-sm font-bold text-[#07210f] shadow-md transition hover:brightness-95"
+                  className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-brand-dark"
                 >
                   {slide.primaryCta.label}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href={slide.secondaryCta.href}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-6 py-3 text-sm font-semibold text-slate-800 backdrop-blur-sm transition hover:border-brand hover:text-brand"
                 >
                   {slide.secondaryCta.label}
                 </Link>
               </div>
 
               {/* Trust Strip */}
-              <div className="mt-8 hidden sm:flex items-center gap-6 text-xs text-slate-200">
+              <div className="mt-8 hidden sm:flex items-center gap-6 text-xs font-medium text-slate-600">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-brand-lime" />
+                  <ShieldCheck className="h-4 w-4 text-brand" />
                   Verified Sellers
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Zap className="h-4 w-4 text-brand-lime" />
+                  <Zap className="h-4 w-4 text-brand" />
                   Moderated Listings
                 </span>
               </div>
@@ -169,14 +166,14 @@ export default function HeroBanner() {
         <button
           onClick={prevSlide}
           aria-label="Previous slide"
-          className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-2 text-white backdrop-blur-sm transition hover:bg-black/60 sm:left-5"
+          className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-200 bg-white/80 p-2 text-slate-700 shadow-sm backdrop-blur-sm transition hover:bg-white hover:text-brand sm:left-5"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
         <button
           onClick={nextSlide}
           aria-label="Next slide"
-          className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-2 text-white backdrop-blur-sm transition hover:bg-black/60 sm:right-5"
+          className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full border border-slate-200 bg-white/80 p-2 text-slate-700 shadow-sm backdrop-blur-sm transition hover:bg-white hover:text-brand sm:right-5"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
@@ -188,10 +185,10 @@ export default function HeroBanner() {
               key={item.id}
               onClick={() => setCurrent(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-2 rounded-full transition-all ${
+              className={`h-2 rounded-full transition-all duration-300 ${
                 idx === current
-                  ? "w-7 bg-brand-lime"
-                  : "w-2 bg-white/50 hover:bg-white/80"
+                  ? "w-7 bg-brand"
+                  : "w-2 bg-slate-400/60 hover:bg-slate-600"
               }`}
             />
           ))}

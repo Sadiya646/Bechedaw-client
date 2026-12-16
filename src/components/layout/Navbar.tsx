@@ -2,44 +2,54 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   Menu,
   X,
-  PlusCircle,
+  Heart,
+  ShoppingBag,
+  User as UserIcon,
+  ShieldCheck,
+  CreditCard,
   LayoutDashboard,
   Package,
-  ShoppingBag,
   Settings,
   LogOut,
   ChevronDown,
+  PlusCircle,
 } from "lucide-react";
 import { User } from "@/lib/types";
-import { mockUsers } from "@/lib/mock-data";
+import { mockCategories, mockUsers } from "@/lib/mock-data";
 
 const navLinks = [
-  { label: "Home", href: "/" },
-  { label: "Browse Listings", href: "/listings" },
-  { label: "Categories", href: "/categories" },
-  { label: "About Us", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "HOME", href: "/" },
+  { label: "BROWSE LISTINGS", href: "/listings" },
+  { label: "CATEGORIES", href: "/categories" },
+  { label: "ABOUT US", href: "/about" },
+  { label: "CONTACT", href: "/contact" },
 ];
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
+
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [catMenuOpen, setCatMenuOpen] = useState(false);
 
   // Temporary mock auth state (swap with BetterAuth session later)
-  // Set to null to preview unauthenticated Login/Register buttons
-  const [currentUser, setCurrentUser] = useState<User | null>(mockUsers[1]);
+  // Set to null to preview Login / Register state
+  const [currentUser, setCurrentUser] = useState<User | null>(mockUsers[2]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
-    router.push(`/listings?search=${encodeURIComponent(searchQuery.trim())}`);
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+    if (selectedCategory !== "all") params.set("category", selectedCategory);
+    router.push(`/listings${params.toString() ? `?${params.toString()}` : ""}`);
     setMobileOpen(false);
   };
 
@@ -50,194 +60,352 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="container-page flex h-16 items-center justify-between gap-4">
-        {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white font-bold text-lg shadow-sm">
-            B
+    <header className="sticky top-0 z-50 w-full bg-card shadow-sm">
+      {/* 1. TOP UTILITY BAR */}
+      <div className="hidden border-b border-border bg-muted/60 text-xs text-muted-foreground sm:block">
+        <div className="container-page flex h-9 items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-brand" />
+              Verified Sellers & Moderated Listings
+            </span>
+            <span className="hidden items-center gap-1.5 md:flex">
+              <CreditCard className="h-3.5 w-3.5 text-brand" />
+              Secure Online Payment via{" "}
+              <strong className="text-brand">Stripe & SSLCommerz</strong>
+            </span>
           </div>
-          <span className="font-display text-xl font-extrabold tracking-tight text-foreground">
-            Bechedaw<span className="text-brand">.com</span>
-          </span>
-        </Link>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-muted-foreground transition-colors hover:text-brand"
-            >
-              {link.label}
+          <div className="flex items-center gap-4">
+            <Link href="/become-seller" className="hover:text-brand transition">
+              Become a Seller
             </Link>
-          ))}
-        </nav>
-
-        {/* Desktop Search Bar */}
-        <form
-          onSubmit={handleSearch}
-          className="hidden md:flex flex-1 max-w-xs items-center relative"
-        >
-          <Search className="absolute left-3 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products..."
-            className="w-full rounded-full border border-input bg-muted/60 py-2 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand/20 transition"
-          />
-        </form>
-
-        {/* Right Actions */}
-        <div className="hidden md:flex items-center gap-3 shrink-0">
-          {currentUser ? (
-            <>
-              {currentUser.role === "seller" &&
-                currentUser.sellerStatus === "approved" && (
-                  <Link
-                    href="/dashboard/seller/listings/create"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark shadow-sm"
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    Post Ad
-                  </Link>
-                )}
-
-              {/* Profile Dropdown */}
-              <div className="relative">
-                <button
-                  onClick={() => setDropdownOpen((prev) => !prev)}
-                  className="flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-3 hover:border-brand/40 transition"
-                >
-                  <img
-                    src={
-                      currentUser.profileImage ||
-                      "https://api.dicebear.com/9.x/avataaars/svg?seed=User"
-                    }
-                    alt={currentUser.name}
-                    className="h-7 w-7 rounded-full object-cover bg-muted"
-                  />
-                  <span className="text-sm font-medium text-foreground max-w-[100px] truncate">
-                    {currentUser.name.split(" ")[0]}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-
-                {dropdownOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setDropdownOpen(false)}
-                    />
-                    <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
-                      <div className="px-3 py-2 border-b border-border mb-1">
-                        <p className="text-sm font-semibold text-foreground truncate">
-                          {currentUser.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground capitalize">
-                          {currentUser.role} Account
-                        </p>
-                      </div>
-
-                      <Link
-                        href={getDashboardHref(currentUser.role)}
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
-                      >
-                        <LayoutDashboard className="h-4 w-4" />
-                        Dashboard
-                      </Link>
-
-                      {currentUser.role === "seller" && (
-                        <Link
-                          href="/dashboard/seller/listings"
-                          onClick={() => setDropdownOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
-                        >
-                          <Package className="h-4 w-4" />
-                          My Listings
-                        </Link>
-                      )}
-
-                      <Link
-                        href={
-                          currentUser.role === "seller"
-                            ? "/dashboard/seller/purchases"
-                            : "/dashboard/user/orders"
-                        }
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
-                      >
-                        <ShoppingBag className="h-4 w-4" />
-                        My Orders
-                      </Link>
-
-                      <Link
-                        href={`${getDashboardHref(currentUser.role)}/profile`}
-                        onClick={() => setDropdownOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
-                      >
-                        <Settings className="h-4 w-4" />
-                        Profile Settings
-                      </Link>
-
-                      <button
-                        onClick={() => {
-                          setCurrentUser(null);
-                          setDropdownOpen(false);
-                        }}
-                        className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition"
-                      >
-                        <LogOut className="h-4 w-4" />
-                        Logout
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/login"
-                className="rounded-full px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition"
-              >
-                Login
-              </Link>
-              <Link
-                href="/register"
-                className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark transition shadow-sm"
-              >
-                Register
-              </Link>
-            </div>
-          )}
+            <span className="text-border">|</span>
+            <Link
+              href={
+                currentUser
+                  ? `${getDashboardHref(currentUser.role)}/orders`
+                  : "/login"
+              }
+              className="hover:text-brand transition"
+            >
+              Track Order
+            </Link>
+            <span className="text-border">|</span>
+            <Link href="/contact" className="hover:text-brand transition">
+              Help
+            </Link>
+          </div>
         </div>
-
-        {/* Mobile Hamburger */}
-        <button
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="md:hidden inline-flex items-center justify-center rounded-lg p-2 text-foreground hover:bg-muted transition"
-          aria-label="Toggle Menu"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* 2. MIDDLE MAIN BAR (Logo + Search with Category Dropdown + Account/Wishlist/Orders) */}
+      <div className="border-b border-border bg-card">
+        <div className="container-page flex h-16 sm:h-[72px] items-center justify-between gap-4">
+          {/* Brand Logo */}
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white font-extrabold text-xl shadow-sm">
+              B
+            </div>
+            <div className="flex flex-col leading-none">
+              <span className="font-display text-xl font-extrabold tracking-tight text-foreground">
+                Beche<span className="text-brand">daw</span>
+              </span>
+              <span className="text-[10px] font-medium text-muted-foreground mt-0.5">
+                Buy Smart, Sell Safe
+              </span>
+            </div>
+          </Link>
+
+          {/* Center Search Bar + Category Select */}
+          <form
+            onSubmit={handleSearch}
+            className="hidden md:flex flex-1 max-w-2xl items-center overflow-hidden rounded-lg border border-input bg-card focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition"
+          >
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search for phones, laptops, furniture and more..."
+              className="flex-1 bg-transparent px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            />
+            <div className="h-6 w-px bg-border" />
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label="Select Category"
+              className="bg-transparent px-3 py-2.5 text-sm text-foreground focus:outline-none cursor-pointer"
+            >
+              <option value="all">All Categories</option>
+              {mockCategories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              aria-label="Search"
+              className="flex h-[42px] w-12 items-center justify-center bg-brand text-white hover:bg-brand-dark transition shrink-0"
+            >
+              <Search className="h-5 w-5" />
+            </button>
+          </form>
+
+          {/* Right Icon Actions (Account, Wishlist, Orders) */}
+          <div className="hidden md:flex items-center gap-5 shrink-0">
+            {/* Account Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setAccountOpen((prev) => !prev)}
+                className="flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+              >
+                {currentUser?.profileImage ? (
+                  <img
+                    src={currentUser.profileImage}
+                    alt={currentUser.name}
+                    className="h-6 w-6 rounded-full object-cover border border-border"
+                  />
+                ) : (
+                  <UserIcon className="h-5 w-5" />
+                )}
+                <span className="text-[11px] font-medium">
+                  {currentUser ? "Account" : "Login"}
+                </span>
+              </button>
+
+              {accountOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setAccountOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+                    {currentUser ? (
+                      <>
+                        <div className="border-b border-border px-3 py-2 mb-1">
+                          <p className="text-sm font-semibold text-foreground truncate">
+                            {currentUser.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground capitalize">
+                            {currentUser.role} Account
+                          </p>
+                        </div>
+
+                        <Link
+                          href={getDashboardHref(currentUser.role)}
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <LayoutDashboard className="h-4 w-4" />
+                          Dashboard
+                        </Link>
+
+                        {currentUser.role === "seller" && (
+                          <>
+                            <Link
+                              href="/dashboard/seller/listings"
+                              onClick={() => setAccountOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                            >
+                              <Package className="h-4 w-4" />
+                              My Listings
+                            </Link>
+                            {currentUser.sellerStatus === "approved" && (
+                              <Link
+                                href="/dashboard/seller/listings/create"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
+                              >
+                                <PlusCircle className="h-4 w-4" />
+                                Post New Ad
+                              </Link>
+                            )}
+                          </>
+                        )}
+
+                        <Link
+                          href={
+                            currentUser.role === "seller"
+                              ? "/dashboard/seller/purchases"
+                              : "/dashboard/user/orders"
+                          }
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <ShoppingBag className="h-4 w-4" />
+                          My Orders
+                        </Link>
+
+                        <Link
+                          href={`${getDashboardHref(currentUser.role)}/profile`}
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <Settings className="h-4 w-4" />
+                          Profile Settings
+                        </Link>
+
+                        <button
+                          onClick={() => {
+                            setCurrentUser(null);
+                            setAccountOpen(false);
+                          }}
+                          className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Logout
+                        </button>
+                      </>
+                    ) : (
+                      <div className="space-y-1 p-1">
+                        <Link
+                          href="/login"
+                          onClick={() => setAccountOpen(false)}
+                          className="block w-full rounded-lg bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+                        >
+                          Login
+                        </Link>
+                        <Link
+                          href="/register"
+                          onClick={() => setAccountOpen(false)}
+                          className="block w-full rounded-lg border border-border py-2 text-center text-sm font-medium hover:bg-muted"
+                        >
+                          Register
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Wishlist */}
+            <Link
+              href={currentUser ? "/dashboard/user" : "/login"}
+              className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+            >
+              <Heart className="h-5 w-5" />
+              <span className="text-[11px] font-medium">Wishlist</span>
+              {currentUser && currentUser.wishlist.length > 0 && (
+                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+                  {currentUser.wishlist.length}
+                </span>
+              )}
+            </Link>
+
+            {/* Orders / Cart */}
+            <Link
+              href={
+                currentUser
+                  ? currentUser.role === "seller"
+                    ? "/dashboard/seller/purchases"
+                    : "/dashboard/user/orders"
+                  : "/login"
+              }
+              className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+            >
+              <ShoppingBag className="h-5 w-5" />
+              <span className="text-[11px] font-medium">Orders</span>
+              <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+                0
+              </span>
+            </Link>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <button
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="md:hidden inline-flex items-center justify-center rounded-lg p-2 text-foreground hover:bg-muted"
+            aria-label="Toggle Menu"
+          >
+            {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
+      </div>
+
+      {/* 3. BOTTOM NAVIGATION BAR (All Categories + Nav Links) */}
+      <div className="hidden md:block border-b border-border bg-card">
+        <div className="container-page flex h-12 items-center gap-8">
+          {/* All Categories Dropdown Button */}
+          <div className="relative">
+            <button
+              onClick={() => setCatMenuOpen((prev) => !prev)}
+              className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-foreground hover:text-brand transition"
+            >
+              <Menu className="h-4 w-4" />
+              ALL CATEGORIES
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+
+            {catMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setCatMenuOpen(false)}
+                />
+                <div className="absolute left-0 mt-3 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+                  {mockCategories.map((cat) => (
+                    <Link
+                      key={cat._id}
+                      href={`/listings?category=${cat._id}`}
+                      onClick={() => setCatMenuOpen(false)}
+                      className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
+                    >
+                      <span>{cat.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {cat.listingCount ?? 0}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Horizontal Nav Links */}
+          <nav className="flex items-center gap-7">
+            {navLinks.map((link) => {
+              const isActive = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`relative flex h-12 items-center text-xs font-bold tracking-wide transition ${
+                    isActive
+                      ? "text-brand"
+                      : "text-foreground/80 hover:text-brand"
+                  }`}
+                >
+                  {link.label}
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full bg-brand" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+
+      {/* MOBILE DRAWER */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-border bg-card px-4 py-4 space-y-4">
-          <form onSubmit={handleSearch} className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+        <div className="md:hidden border-b border-border bg-card px-4 py-4 space-y-4">
+          <form onSubmit={handleSearch} className="flex overflow-hidden rounded-lg border border-input">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search products..."
-              className="w-full rounded-full border border-input bg-muted/60 py-2 pl-9 pr-4 text-sm focus:border-brand focus:outline-none"
+              className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none"
             />
+            <button
+              type="submit"
+              aria-label="Search"
+              className="bg-brand px-3.5 text-white"
+            >
+              <Search className="h-4 w-4" />
+            </button>
           </form>
 
           <nav className="flex flex-col space-y-1">
@@ -246,7 +414,11 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
+                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
+                  pathname === link.href
+                    ? "bg-accent text-brand"
+                    : "text-foreground hover:bg-muted"
+                }`}
               >
                 {link.label}
               </Link>
@@ -278,14 +450,14 @@ export default function Navbar() {
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 rounded-full border border-border py-2 text-center text-sm font-medium"
+                  className="flex-1 rounded-lg border border-border py-2 text-center text-sm font-medium"
                 >
                   Login
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 rounded-full bg-brand py-2 text-center text-sm font-semibold text-white"
+                  className="flex-1 rounded-lg bg-brand py-2 text-center text-sm font-semibold text-white"
                 >
                   Register
                 </Link>

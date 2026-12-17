@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useSession, signOut } from "@/lib/auth-client";
 import {
   Search,
   Menu,
@@ -19,8 +20,7 @@ import {
   ChevronDown,
   PlusCircle,
 } from "lucide-react";
-import { User } from "@/lib/types";
-import { mockCategories, mockUsers } from "@/lib/mock-data";
+import { mockCategories } from "@/lib/mock-data";
 
 const navLinks = [
   { label: "HOME", href: "/" },
@@ -33,6 +33,7 @@ const navLinks = [
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
+  const { data: session, isPending } = useSession();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -40,9 +41,26 @@ export default function Navbar() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [catMenuOpen, setCatMenuOpen] = useState(false);
 
-  // Temporary mock auth state (swap with BetterAuth session later)
-  // Set to null to preview Login / Register state
-  const [currentUser, setCurrentUser] = useState<User | null>(mockUsers[2]);
+  const user = session?.user as
+    | {
+        id: string;
+        name: string;
+        email: string;
+        image?: string | null;
+        role?: string;
+        sellerStatus?: string;
+      }
+    | undefined;
+
+  const userRole = user?.role || "user";
+
+  const handleLogout = async () => {
+    await signOut();
+    setAccountOpen(false);
+    setMobileOpen(false);
+    router.push("/");
+    router.refresh();
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +71,7 @@ export default function Navbar() {
     setMobileOpen(false);
   };
 
-  const getDashboardHref = (role: User["role"]) => {
+  const getDashboardHref = (role: string) => {
     if (role === "admin") return "/dashboard/admin";
     if (role === "seller") return "/dashboard/seller";
     return "/dashboard/user";
@@ -82,11 +100,7 @@ export default function Navbar() {
             </Link>
             <span className="text-border">|</span>
             <Link
-              href={
-                currentUser
-                  ? `${getDashboardHref(currentUser.role)}/orders`
-                  : "/login"
-              }
+              href={user ? `${getDashboardHref(userRole)}/orders` : "/login"}
               className="hover:text-brand transition"
             >
               Track Order
@@ -99,7 +113,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* 2. MIDDLE MAIN BAR (Logo + Search with Category Dropdown + Account/Wishlist/Orders) */}
+      {/* 2. MIDDLE MAIN BAR */}
       <div className="border-b border-border bg-card">
         <div className="container-page flex h-16 sm:h-[72px] items-center justify-between gap-4">
           {/* Brand Logo */}
@@ -152,48 +166,63 @@ export default function Navbar() {
             </button>
           </form>
 
-          {/* Right Icon Actions (Account, Wishlist, Orders) */}
+          {/* Right Icon Actions (Logged out: Login/Register | Logged in: Account, Wishlist, Orders) */}
           <div className="hidden md:flex items-center gap-5 shrink-0">
-            {/* Account Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setAccountOpen((prev) => !prev)}
-                className="flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
-              >
-                {currentUser?.profileImage ? (
-                  <img
-                    src={currentUser.profileImage}
-                    alt={currentUser.name}
-                    className="h-6 w-6 rounded-full object-cover border border-border"
-                  />
-                ) : (
-                  <UserIcon className="h-5 w-5" />
-                )}
-                <span className="text-[11px] font-medium">
-                  {currentUser ? "Account" : "Login"}
-                </span>
-              </button>
+            {isPending ? (
+              <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
+            ) : !user ? (
+              <div className="flex items-center gap-2.5">
+                <Link
+                  href="/login"
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark transition"
+                >
+                  Register
+                </Link>
+              </div>
+            ) : (
+              <>
+                {/* Account Dropdown */}
+                <div className="relative">
+                  <button
+                    onClick={() => setAccountOpen((prev) => !prev)}
+                    className="flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                  >
+                    {user?.image ? (
+                      <img
+                        src={user.image}
+                        alt={user.name}
+                        className="h-6 w-6 rounded-full object-cover border border-border"
+                      />
+                    ) : (
+                      <UserIcon className="h-5 w-5" />
+                    )}
+                    <span className="text-[11px] font-medium">Account</span>
+                  </button>
 
-              {accountOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setAccountOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
-                    {currentUser ? (
-                      <>
+                  {accountOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setAccountOpen(false)}
+                      />
+                      <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
                         <div className="border-b border-border px-3 py-2 mb-1">
                           <p className="text-sm font-semibold text-foreground truncate">
-                            {currentUser.name}
+                            {user.name}
                           </p>
                           <p className="text-xs text-muted-foreground capitalize">
-                            {currentUser.role} Account
+                            {userRole} Account
                           </p>
                         </div>
 
                         <Link
-                          href={getDashboardHref(currentUser.role)}
+                          href={getDashboardHref(userRole)}
                           onClick={() => setAccountOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                         >
@@ -201,7 +230,21 @@ export default function Navbar() {
                           Dashboard
                         </Link>
 
-                        {currentUser.role === "seller" && (
+                        {<>
+                        
+                        <Link
+  href="/dashboard/seller/listings/create"
+  onClick={() => setAccountOpen(false)}
+  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
+>
+  <PlusCircle className="h-4 w-4" />
+  Post New Ad
+</Link> 
+                        
+                        
+                        </>
+
+&& (
                           <>
                             <Link
                               href="/dashboard/seller/listings"
@@ -211,7 +254,7 @@ export default function Navbar() {
                               <Package className="h-4 w-4" />
                               My Listings
                             </Link>
-                            {currentUser.sellerStatus === "approved" && (
+                            {user.sellerStatus === "approved" && (
                               <Link
                                 href="/dashboard/seller/listings/create"
                                 onClick={() => setAccountOpen(false)}
@@ -224,9 +267,19 @@ export default function Navbar() {
                           </>
                         )}
 
+<Link
+  href="/dashboard/seller/listings/create"
+  className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
+>
+  <PlusCircle className="h-4 w-4" />
+  Post Ad
+</Link>
+
+
+
                         <Link
                           href={
-                            currentUser.role === "seller"
+                            userRole === "seller"
                               ? "/dashboard/seller/purchases"
                               : "/dashboard/user/orders"
                           }
@@ -238,7 +291,7 @@ export default function Navbar() {
                         </Link>
 
                         <Link
-                          href={`${getDashboardHref(currentUser.role)}/profile`}
+                          href={`${getDashboardHref(userRole)}/profile`}
                           onClick={() => setAccountOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                         >
@@ -247,70 +300,43 @@ export default function Navbar() {
                         </Link>
 
                         <button
-                          onClick={() => {
-                            setCurrentUser(null);
-                            setAccountOpen(false);
-                          }}
+                          onClick={handleLogout}
                           className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
                         >
                           <LogOut className="h-4 w-4" />
                           Logout
                         </button>
-                      </>
-                    ) : (
-                      <div className="space-y-1 p-1">
-                        <Link
-                          href="/login"
-                          onClick={() => setAccountOpen(false)}
-                          className="block w-full rounded-lg bg-brand py-2 text-center text-sm font-semibold text-white hover:bg-brand-dark"
-                        >
-                          Login
-                        </Link>
-                        <Link
-                          href="/register"
-                          onClick={() => setAccountOpen(false)}
-                          className="block w-full rounded-lg border border-border py-2 text-center text-sm font-medium hover:bg-muted"
-                        >
-                          Register
-                        </Link>
                       </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+                    </>
+                  )}
+                </div>
 
-            {/* Wishlist */}
-            <Link
-              href={currentUser ? "/dashboard/user" : "/login"}
-              className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
-            >
-              <Heart className="h-5 w-5" />
-              <span className="text-[11px] font-medium">Wishlist</span>
-              {currentUser && currentUser.wishlist.length > 0 && (
-                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                  {currentUser.wishlist.length}
-                </span>
-              )}
-            </Link>
+                {/* Wishlist */}
+                <Link
+                  href="/dashboard/user"
+                  className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                >
+                  <Heart className="h-5 w-5" />
+                  <span className="text-[11px] font-medium">Wishlist</span>
+                </Link>
 
-            {/* Orders / Cart */}
-            <Link
-              href={
-                currentUser
-                  ? currentUser.role === "seller"
-                    ? "/dashboard/seller/purchases"
-                    : "/dashboard/user/orders"
-                  : "/login"
-              }
-              className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
-            >
-              <ShoppingBag className="h-5 w-5" />
-              <span className="text-[11px] font-medium">Orders</span>
-              <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                0
-              </span>
-            </Link>
+                {/* Orders / Cart */}
+                <Link
+                  href={
+                    userRole === "seller"
+                      ? "/dashboard/seller/purchases"
+                      : "/dashboard/user/orders"
+                  }
+                  className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                >
+                  <ShoppingBag className="h-5 w-5" />
+                  <span className="text-[11px] font-medium">Orders</span>
+                  <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+                    0
+                  </span>
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -324,7 +350,7 @@ export default function Navbar() {
         </div>
       </div>
 
-     {/* 3. BOTTOM NAVIGATION BAR (All Categories left, Nav Links centered) */}
+      {/* 3. BOTTOM NAVIGATION BAR */}
       <div className="hidden md:block border-b border-border bg-card">
         <div className="container-page relative flex h-12 items-center">
           {/* All Categories Dropdown Button (Left) */}
@@ -363,7 +389,7 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Horizontal Nav Links (Exact Center) */}
+          {/* Horizontal Nav Links (Center) */}
           <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-7">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
@@ -391,7 +417,10 @@ export default function Navbar() {
       {/* MOBILE DRAWER */}
       {mobileOpen && (
         <div className="md:hidden border-b border-border bg-card px-4 py-4 space-y-4">
-          <form onSubmit={handleSearch} className="flex overflow-hidden rounded-lg border border-input">
+          <form
+            onSubmit={handleSearch}
+            className="flex overflow-hidden rounded-lg border border-input"
+          >
             <input
               type="text"
               value={searchQuery}
@@ -426,20 +455,17 @@ export default function Navbar() {
           </nav>
 
           <div className="border-t border-border pt-3">
-            {currentUser ? (
+            {user ? (
               <div className="flex flex-col space-y-1">
                 <Link
-                  href={getDashboardHref(currentUser.role)}
+                  href={getDashboardHref(userRole)}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                 >
-                  Dashboard ({currentUser.role})
+                  Dashboard ({userRole})
                 </Link>
                 <button
-                  onClick={() => {
-                    setCurrentUser(null);
-                    setMobileOpen(false);
-                  }}
+                  onClick={handleLogout}
                   className="rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive hover:bg-destructive/10"
                 >
                   Logout

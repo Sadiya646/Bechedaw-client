@@ -161,7 +161,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <p>© {new Date().getFullYear()} Bechedaw.com. All rights reserved.</p>
+          <p>© 2026 Bechedaw.com. All rights reserved.</p>
           <p>Verified Community Marketplace • Bangladesh</p>
         </div>
       </div>

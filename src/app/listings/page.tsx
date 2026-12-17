@@ -1,14 +1,19 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Search, SlidersHorizontal, X, PackageOpen } from "lucide-react";
-import { mockCategories, mockListings } from "@/lib/mock-data";
+import React, { useEffect, useMemo, useState } from "react";
+import { Search, SlidersHorizontal, X, PackageOpen, Loader2 } from "lucide-react";
+import { mockCategories } from "@/lib/mock-data";
 import { ListingCondition } from "@/lib/types";
 import ListingCard from "@/components/listings/ListingCard";
 
-const ITEMS_PER_PAGE = 4; // Demo pagination (at least 2 pages with 8 mock items)
+const ITEMS_PER_PAGE = 6;
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function BrowseListingsPage() {
+  const [allListings, setAllListings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [condition, setCondition] = useState<"all" | ListingCondition>("all");
@@ -19,31 +24,59 @@ export default function BrowseListingsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Extract unique locations from mock data
-  const locations = useMemo(() => {
-    const set = new Set(mockListings.map((item) => item.location));
-    return Array.from(set);
+  // Fetch live listings from Express + MongoDB backend
+  useEffect(() => {
+    const fetchListings = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await fetch(`${API_URL}/api/listings?limit=100`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to load listings");
+        const data = await res.json();
+        setAllListings(Array.isArray(data) ? data : data.items || []);
+      } catch (err) {
+        setError("Could not load listings from server. Make sure backend is running.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchListings();
   }, []);
 
-  // Filter + Sort (later replaced by backend GET /api/listings query)
+  // Extract unique locations from live data
+  const locations = useMemo(() => {
+    const set = new Set(
+      allListings.map((item) => item.location).filter(Boolean)
+    );
+    return Array.from(set);
+  }, [allListings]);
+
+  // Filter + Sort
   const filteredListings = useMemo(() => {
-    let result = [...mockListings];
+    let result = [...allListings];
 
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter(
         (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q)
+          item.title?.toLowerCase().includes(q) ||
+          item.description?.toLowerCase().includes(q) ||
+          item.location?.toLowerCase().includes(q)
       );
     }
 
     if (category !== "all") {
-      result = result.filter((item) => item.categoryId === category);
+      result = result.filter(
+        (item) => item.category === category || item.categoryId === category
+      );
     }
 
     if (condition !== "all") {
-      result = result.filter((item) => item.condition === condition);
+      result = result.filter(
+        (item) => item.condition?.toLowerCase() === condition.toLowerCase()
+      );
     }
 
     if (location !== "all") {
@@ -51,20 +84,20 @@ export default function BrowseListingsPage() {
     }
 
     if (minPrice !== "") {
-      result = result.filter((item) => item.price >= Number(minPrice));
+      result = result.filter((item) => Number(item.price) >= Number(minPrice));
     }
 
     if (maxPrice !== "") {
-      result = result.filter((item) => item.price <= Number(maxPrice));
+      result = result.filter((item) => Number(item.price) <= Number(maxPrice));
     }
 
     // Sorting
     if (sortBy === "price_asc") {
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => Number(a.price) - Number(b.price));
     } else if (sortBy === "price_desc") {
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => Number(b.price) - Number(a.price));
     } else if (sortBy === "popular") {
-      result.sort((a, b) => b.views - a.views);
+      result.sort((a, b) => (b.views || 0) - (a.views || 0));
     } else {
       result.sort(
         (a, b) =>
@@ -73,7 +106,7 @@ export default function BrowseListingsPage() {
     }
 
     return result;
-  }, [search, category, condition, location, minPrice, maxPrice, sortBy]);
+  }, [allListings, search, category, condition, location, minPrice, maxPrice, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredListings.length / ITEMS_PER_PAGE));
   const paginatedListings = filteredListings.slice(
@@ -241,10 +274,10 @@ export default function BrowseListingsPage() {
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-brand focus:outline-none"
               >
                 <option value="all">Any Condition</option>
-                <option value="new">New</option>
-                <option value="like-new">Like New</option>
-                <option value="used">Used</option>
-                <option value="refurbished">Refurbished</option>
+                <option value="New">New</option>
+                <option value="Used - Like New">Like New</option>
+                <option value="Used - Good">Good</option>
+                <option value="Used - Fair">Fair</option>
               </select>
             </div>
 
@@ -284,14 +317,25 @@ export default function BrowseListingsPage() {
 
         {/* Results Grid */}
         <div className="lg:col-span-3">
-          {paginatedListings.length === 0 ? (
+          {loading ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card py-24 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-brand" />
+              <p className="mt-3 text-sm text-muted-foreground">
+                Loading live listings...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
+              <p className="text-sm font-semibold text-destructive">{error}</p>
+            </div>
+          ) : paginatedListings.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-20 text-center">
               <PackageOpen className="h-12 w-12 text-muted-foreground" />
               <h3 className="mt-3 text-lg font-bold text-foreground">
                 No listings match your filters
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Try clearing a filter or searching with different keywords.
+                Try clearing a filter or posting a new ad.
               </p>
               <button
                 onClick={resetFilters}

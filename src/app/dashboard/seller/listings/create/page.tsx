@@ -2,25 +2,41 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
-import toast from "react-hot-toast"; // jodi sonner use koro: import { toast } from "sonner";
-import { Loader2, PlusCircle, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { useSession } from "@/lib/auth-client";
+import { toast } from "sonner"; // react-hot-toast hole: import toast from "react-hot-toast";
+import {
+  ArrowLeft,
+  Loader2,
+  MapPin,
+  Tag,
+  Image as ImageIcon,
+  Sparkles,
+  CheckCircle2,
+  Smartphone,
+  Laptop,
+  Sofa,
+  Bike,
+  Shirt,
+  Cpu,
+  ShieldCheck,
+  Eye,
+} from "lucide-react";
 
 const CATEGORIES = [
-  { id: "electronics", name: "Electronics" },
-  { id: "phones", name: "Mobile Phones" },
-  { id: "laptops", name: "Laptops & PC" },
-  { id: "furniture", name: "Furniture" },
-  { id: "vehicles", name: "Bikes & Vehicles" },
-  { id: "fashion", name: "Fashion" },
+  { id: "electronics", name: "Electronics", icon: Cpu },
+  { id: "phones", name: "Mobile Phones", icon: Smartphone },
+  { id: "laptops", name: "Laptops & PC", icon: Laptop },
+  { id: "furniture", name: "Furniture", icon: Sofa },
+  { id: "vehicles", name: "Bikes & Vehicles", icon: Bike },
+  { id: "fashion", name: "Fashion", icon: Shirt },
 ];
 
 const CONDITIONS = [
-  "New",
-  "Used - Like New",
-  "Used - Good",
-  "Used - Fair",
+  { value: "New", label: "Brand New", desc: "Unused, sealed box" },
+  { value: "Used - Like New", label: "Like New", desc: "No scratches or flaws" },
+  { value: "Used - Good", label: "Good", desc: "Lightly used, works great" },
+  { value: "Used - Fair", label: "Fair", desc: "Visible wear, functional" },
 ];
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -31,12 +47,51 @@ export default function CreateListingPage() {
 
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("electronics");
-  const [condition, setCondition] = useState("Used - Good");
-  const [location, setLocation] = useState("Dhaka");
+  const [category, setCategory] = useState("phones");
+  const [condition, setCondition] = useState("Used - Like New");
+  const [location, setLocation] = useState("Dhanmondi, Dhaka");
   const [imageUrl, setImageUrl] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const selectedCatObj = CATEGORIES.find((c) => c.id === category);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size must be under 5MB.");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const res = await fetch(
+        `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error?.message || "Upload failed");
+      }
+
+      setImageUrl(data.data.url);
+      toast.success("Image uploaded successfully!");
+    } catch {
+      toast.error("Failed to upload image. Check your ImgBB API key.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +132,7 @@ export default function CreateListingPage() {
         return;
       }
 
-      toast.success("Ad posted successfully!");
+      toast.success("Ad published successfully!");
       router.push("/listings");
       router.refresh();
     } catch {
@@ -90,164 +145,358 @@ export default function CreateListingPage() {
   if (isPending) {
     return (
       <div className="container-page flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+        <Loader2 className="h-7 w-7 animate-spin text-brand" />
       </div>
     );
   }
 
   return (
-    <div className="container-page py-8 max-w-2xl">
-      <Link
-        href="/dashboard/seller"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-brand transition"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Seller Dashboard
-      </Link>
-
-      <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
-            <PlusCircle className="h-5 w-5" />
-          </div>
+    <div className="min-h-screen bg-muted/30 py-8 sm:py-10">
+      <div className="container-page max-w-6xl">
+        {/* Top Header */}
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Post New Ad</h1>
-            <p className="text-sm text-muted-foreground">
-              Add details of your pre-owned item to list it on Bechedaw.
+            <Link
+              href="/dashboard/seller"
+              className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-brand transition"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Dashboard
+            </Link>
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+              Post a New Ad
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand">
+                <Sparkles className="h-3 w-3" /> Free Listing
+              </span>
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Fill out the details below and watch your ad come to life in the live preview.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Title */}
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-foreground">
-              Product Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. iPhone 13 Pro 128GB"
-              className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-            />
-          </div>
-
-          {/* Price & Category */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-foreground">
-                Price (BDT) *
-              </label>
-              <input
-                type="number"
-                required
-                min="1"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="e.g. 65000"
-                className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-              />
+        {/* Main 2-Column Grid */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* LEFT: Form Section (7 cols) */}
+          <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
+            {/* 1. Category Selector */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+                  1
+                </span>
+                <h2 className="text-base font-bold text-foreground">
+                  Choose a Category
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  const active = category === cat.id;
+                  return (
+                    <button
+                      type="button"
+                      key={cat.id}
+                      onClick={() => setCategory(cat.id)}
+                      className={`group flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition ${
+                        active
+                          ? "border-brand bg-brand/10 text-brand shadow-sm ring-1 ring-brand"
+                          : "border-border bg-background text-foreground hover:border-brand/50 hover:bg-muted/50"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-6 w-6 transition ${
+                          active ? "text-brand" : "text-muted-foreground group-hover:text-brand"
+                        }`}
+                      />
+                      <span className="text-xs font-semibold">{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-foreground">
-                Category *
+            {/* 2. Product Details */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+                  2
+                </span>
+                <h2 className="text-base font-bold text-foreground">
+                  Product Details
+                </h2>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-foreground">
+                  Ad Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. iPhone 13 Pro 128GB (Alpine Green)"
+                  className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 transition"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-foreground">
+                    Price (BDT) *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-brand">
+                      ৳
+                    </span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      placeholder="65000"
+                      className="w-full rounded-xl border border-input bg-background pl-8 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 transition"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-foreground">
+                    Location *
+                  </label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      required
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="e.g. Dhanmondi, Dhaka"
+                      className="w-full rounded-xl border border-input bg-background pl-10 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 transition"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Condition Cards */}
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-foreground">
+                  Item Condition *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {CONDITIONS.map((cond) => {
+                    const active = condition === cond.value;
+                    return (
+                      <button
+                        type="button"
+                        key={cond.value}
+                        onClick={() => setCondition(cond.value)}
+                        className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition ${
+                          active
+                            ? "border-brand bg-brand/10 ring-1 ring-brand"
+                            : "border-border bg-background hover:border-brand/40"
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between">
+                          <span className="text-sm font-bold text-foreground">
+                            {cond.label}
+                          </span>
+                          {active && (
+                            <CheckCircle2 className="h-4 w-4 text-brand" />
+                          )}
+                        </div>
+                        <span className="mt-0.5 text-xs text-muted-foreground">
+                          {cond.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-foreground">
+                  Description *
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Share usage time, battery health, warranty, scratches, or included accessories..."
+                  className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 transition"
+                />
+              </div>
+            </div>
+
+            {/* 3. Product Photo (ImgBB Upload) */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+                  3
+                </span>
+                <h2 className="text-base font-bold text-foreground">
+                  Product Photo
+                </h2>
+              </div>
+
+              {/* File Upload Dropzone */}
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-background p-6 text-center hover:border-brand/60 hover:bg-muted/40 transition">
+                {uploading ? (
+                  <>
+                    <Loader2 className="h-8 w-8 animate-spin text-brand" />
+                    <span className="text-sm font-semibold text-brand">
+                      Uploading to ImgBB...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                    <div className="text-sm">
+                      <span className="font-semibold text-brand">Click to upload</span>{" "}
+                      <span className="text-muted-foreground">or drag & drop</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      PNG, JPG, WEBP up to 5MB
+                    </span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={uploading}
+                  className="hidden"
+                />
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+
+              {/* Auto-filled URL preview / manual fallback */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                  Or paste image URL directly
+                </label>
+                <div className="relative">
+                  <ImageIcon className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://i.ibb.co/..."
+                    className="w-full rounded-xl border border-input bg-background pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 transition"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={loading || uploading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-6 py-4 text-base font-bold text-white shadow-md hover:bg-brand-dark hover:shadow-lg disabled:opacity-60 transition"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Publishing Your Ad...
+                </>
+              ) : uploading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Uploading Image...
+                </>
+              ) : (
+                <>
+                  <Tag className="h-5 w-5" />
+                  Publish Ad Now
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* RIGHT: Sticky Live Preview (5 cols) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-5">
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="mb-4 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <Eye className="h-4 w-4 text-brand" />
+                  Live Ad Preview
+                </span>
+                <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                  Real-time
+                </span>
+              </div>
+
+              {/* Preview Card */}
+              <div className="overflow-hidden rounded-xl border border-border bg-background shadow-sm">
+                <div className="relative aspect-[4/3] w-full bg-muted flex items-center justify-center overflow-hidden">
+                  {imageUrl.trim() ? (
+                    <img
+                      src={imageUrl}
+                      alt={title || "Preview"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                      <ImageIcon className="h-10 w-10 opacity-40" />
+                      <span className="text-xs font-medium">
+                        Product image preview
+                      </span>
+                    </div>
+                  )}
+                  <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                    {condition}
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-brand">
+                      {selectedCatObj?.name || category}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="h-3 w-3" />
+                      {location || "Dhaka"}
+                    </span>
+                  </div>
+
+                  <h3 className="text-base font-bold text-foreground line-clamp-1">
+                    {title || "Your product title will appear here"}
+                  </h3>
+
+                  <p className="text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
+                    {description ||
+                      "Write a clear description to help buyers trust and buy your item faster."}
+                  </p>
+
+                  <div className="flex items-center justify-between border-t border-border pt-3 mt-2">
+                    <p className="text-xl font-extrabold text-brand">
+                      ৳ {price ? Number(price).toLocaleString("en-IN") : "0"}
+                    </p>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      by {session?.user?.name || "You"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Seller Tips Card */}
+            <div className="rounded-2xl border border-brand/20 bg-brand/5 p-5">
+              <div className="mb-2 flex items-center gap-2 text-sm font-bold text-brand">
+                <ShieldCheck className="h-5 w-5" />
+                Tips for a Fast Sale
+              </div>
+              <ul className="space-y-1.5 text-xs text-foreground/80">
+                <li>• Use clear, well-lit photos of the actual item.</li>
+                <li>• Mention battery health, warranty, or any flaws honestly.</li>
+                <li>• Set a fair market price in BDT to get quicker offers.</li>
+              </ul>
             </div>
           </div>
-
-          {/* Condition & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-foreground">
-                Condition *
-              </label>
-              <select
-                value={condition}
-                onChange={(e) => setCondition(e.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none"
-              >
-                {CONDITIONS.map((cond) => (
-                  <option key={cond} value={cond}>
-                    {cond}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-foreground">
-                Location *
-              </label>
-              <input
-                type="text"
-                required
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Dhanmondi, Dhaka"
-                className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-              />
-            </div>
-          </div>
-
-          {/* Image URL */}
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-foreground">
-              Image URL
-            </label>
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://example.com/product-image.jpg"
-              className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-            />
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-foreground">
-              Description *
-            </label>
-            <textarea
-              required
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe the condition, usage time, accessories included, etc."
-              className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
-            />
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-60 transition"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Posting Ad...
-              </>
-            ) : (
-              "Publish Ad"
-            )}
-          </button>
-        </form>
+        </div>
       </div>
     </div>
   );

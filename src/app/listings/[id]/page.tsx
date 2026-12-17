@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -14,17 +14,31 @@ import {
   ShoppingBag,
   Share2,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { mockListings, mockReviews } from "@/lib/mock-data";
+import { mockReviews } from "@/lib/mock-data";
 import { Listing } from "@/lib/types";
 import ListingCard from "@/components/listings/ListingCard";
 
-const conditionStyles: Record<Listing["condition"], string> = {
-  new: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-  "like-new": "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300",
-  used: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
-  refurbished: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+interface ListingWithExtra extends Listing {
+  category?: string;
+}
+
+const getConditionStyle = (condition?: string) => {
+  const c = (condition || "").toLowerCase();
+  if (c.includes("new") && !c.includes("like")) {
+    return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300";
+  }
+  if (c.includes("like")) {
+    return "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300";
+  }
+  if (c.includes("refurbished")) {
+    return "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300";
+  }
+  return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
 };
 
 export default function ListingDetailsPage() {
@@ -32,34 +46,71 @@ export default function ListingDetailsPage() {
   const router = useRouter();
   const id = params?.id as string;
 
+  const [listing, setListing] = useState<ListingWithExtra | null>(null);
+  const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
   const [wishlisted, setWishlisted] = useState(false);
 
-  const listing = useMemo(
-    () => mockListings.find((item) => item._id === id),
-    [id]
-  );
+  useEffect(() => {
+    if (!id) return;
 
-  const reviews = useMemo(
-    () =>
-      listing
-        ? mockReviews.filter((rev) => rev.sellerId === listing.sellerId)
-        : [],
-    [listing]
-  );
+    const fetchListing = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`${API_URL}/api/listings/${id}`, {
+          cache: "no-store",
+        });
 
-  const relatedListings = useMemo(
-    () =>
-      listing
-        ? mockListings
-            .filter(
-              (item) =>
-                item._id !== listing._id &&
-                item.categoryId === listing.categoryId
-            )
-            .slice(0, 3)
-        : [],
-    [listing]
-  );
+        if (!res.ok) {
+          setListing(null);
+          return;
+        }
+
+        const data: ListingWithExtra = await res.json();
+        setListing(data);
+
+        // Fetch related listings in same category
+        const cat = data.category || data.categoryId;
+        if (cat) {
+          const relRes = await fetch(
+            `${API_URL}/api/listings?category=${encodeURIComponent(cat)}&limit=4`,
+            { cache: "no-store" }
+          );
+          if (relRes.ok) {
+            const relData: Listing[] | { items?: Listing[] } =
+              await relRes.json();
+            const items: Listing[] = Array.isArray(relData)
+              ? relData
+              : relData.items || [];
+            setRelatedListings(
+              items.filter((item) => item._id !== data._id).slice(0, 3)
+            );
+          }
+        }
+      } catch {
+        setListing(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchListing();
+  }, [id]);
+
+  const reviews = listing
+    ? mockReviews.filter((rev) => rev.sellerId === listing.sellerId)
+    : [];
+
+  if (loading) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center py-24">
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
+        <p className="mt-3 text-sm text-muted-foreground">
+          Loading listing details...
+        </p>
+      </div>
+    );
+  }
 
   if (!listing) {
     return (
@@ -139,7 +190,7 @@ export default function ListingDetailsPage() {
           <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <div className="relative aspect-[16/10] w-full bg-muted">
               <img
-                src={listing.images[0] || "/placeholder-product.png"}
+                src={listing.images?.[0] || "/placeholder-product.png"}
                 alt={listing.title}
                 className="h-full w-full object-cover"
               />
@@ -169,8 +220,8 @@ export default function ListingDetailsPage() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Category</p>
-                <p className="mt-0.5 text-sm font-semibold text-foreground">
-                  {listing.categoryName || "General"}
+                <p className="mt-0.5 text-sm font-semibold capitalize text-foreground">
+                  {listing.categoryName || listing.category || "General"}
                 </p>
               </div>
               <div>
@@ -224,15 +275,15 @@ export default function ListingDetailsPage() {
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                    conditionStyles[listing.condition]
-                  }`}
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${getConditionStyle(
+                    listing.condition
+                  )}`}
                 >
                   {listing.condition}
                 </span>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Eye className="h-3.5 w-3.5" />
-                  {listing.views} views
+                  {listing.views ?? 0} views
                 </span>
               </div>
 
@@ -241,7 +292,7 @@ export default function ListingDetailsPage() {
               </h1>
 
               <div className="mt-4 text-3xl font-extrabold text-brand">
-                ৳ {listing.price.toLocaleString("en-BD")}
+                ৳ {Number(listing.price || 0).toLocaleString("en-BD")}
               </div>
 
               <div className="mt-3 space-y-2 text-xs text-muted-foreground">
@@ -251,7 +302,10 @@ export default function ListingDetailsPage() {
                 </p>
                 <p className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-brand" />
-                  Posted {new Date(listing.createdAt).toLocaleDateString("en-BD")}
+                  Posted{" "}
+                  {listing.createdAt
+                    ? new Date(listing.createdAt).toLocaleDateString("en-BD")
+                    : "Recently"}
                 </p>
               </div>
 
@@ -288,7 +342,7 @@ export default function ListingDetailsPage() {
                     <span className="font-semibold text-foreground">
                       {listing.sellerRating || 4.9}
                     </span>
-                    • Admin Verified Seller
+                    · Admin Verified Seller
                   </p>
                 </div>
               </div>

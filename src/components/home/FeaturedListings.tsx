@@ -3,21 +3,39 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Flame, PackageOpen } from "lucide-react";
-import { mockListings } from "@/lib/mock-data";
 import { Listing } from "@/lib/types";
 import ListingCard from "@/components/listings/ListingCard";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function FeaturedListings() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulates API fetch latency (swap with real GET /api/listings?featured=true later)
-    const timer = setTimeout(() => {
-      setListings(mockListings.filter((item) => item.isFeatured));
-      setLoading(false);
-    }, 500);
-    return () => clearTimeout(timer);
+    const fetchListings = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/listings?limit=8`, {
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          setListings([]);
+          return;
+        }
+
+        const data: Listing[] | { items?: Listing[] } = await res.json();
+        const items: Listing[] = Array.isArray(data) ? data : data.items || [];
+
+        setListings(items.slice(0, 8));
+      } catch {
+        setListings([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchListings();
   }, []);
 
   return (
@@ -29,7 +47,7 @@ export default function FeaturedListings() {
             Featured Listings
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Hand-picked, admin-approved deals ready to buy now
+            Freshly listed, verified deals ready to buy now
           </p>
         </div>
         <Link

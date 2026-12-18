@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { mockReviews } from "@/lib/mock-data";
 import { Listing } from "@/lib/types";
 import ListingCard from "@/components/listings/ListingCard";
+import ShareButton from "@/components/listings/ShareButton";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -197,13 +198,11 @@ export default function ListingDetailsPage() {
         </Link>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            Share
-          </button>
+          <ShareButton
+  title={listing.title}
+  price={listing.price}
+  listingId={listing._id}
+/>
           <button
             onClick={handleToggleWishlist}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"

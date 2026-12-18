@@ -15,6 +15,7 @@ import {
   Tag,
   TrendingUp,
   Pencil,
+  ShoppingBag,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -48,8 +49,12 @@ export default function SellerDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
 
+  const userRole =
+    (session?.user as { role?: string } | undefined)?.role || "user";
+  const isSeller = userRole === "seller" || userRole === "admin";
+
   useEffect(() => {
-    if (!session?.user?.id) {
+    if (!session?.user?.id || !isSeller) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!isPending) setLoading(false);
       return;
@@ -73,19 +78,28 @@ export default function SellerDashboardPage() {
     };
 
     fetchMyListings();
-  }, [session?.user?.id, isPending]);
+  }, [session?.user?.id, isPending, isSeller]);
 
   const handleToggleStatus = async (item: SellerListing) => {
+    if (!session?.user?.id) return;
     const newStatus = item.status === "sold" ? "active" : "sold";
     setActionId(item._id);
     try {
       const res = await fetch(`${API_URL}/api/listings/${item._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({
+          status: newStatus,
+          sellerId: session.user.id,
+          userRole,
+        }),
       });
 
-      if (!res.ok) throw new Error("Update failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "Failed to update status.");
+        return;
+      }
 
       setListings((prev) =>
         prev.map((l) => (l._id === item._id ? { ...l, status: newStatus } : l))
@@ -146,6 +160,25 @@ export default function SellerDashboardPage() {
     );
   }
 
+  if (!isSeller) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Seller Access Only
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Only approved sellers can access the Seller Dashboard and manage ads.
+        </p>
+        <Link
+          href="/become-seller"
+          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Become a Seller
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="container-page py-8">
       {/* Header */}
@@ -163,13 +196,23 @@ export default function SellerDashboardPage() {
           </p>
         </div>
 
-        <Link
-          href="/dashboard/seller/listings/create"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-dark transition"
-        >
-          <PlusCircle className="h-4 w-4" />
-          Post New Ad
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/dashboard/seller/orders"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand bg-background px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand hover:text-white transition"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            Received Orders
+          </Link>
+
+          <Link
+            href="/dashboard/seller/listings/create"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-dark transition"
+          >
+            <PlusCircle className="h-4 w-4" />
+            Post New Ad
+          </Link>
+        </div>
       </div>
 
       {/* Stats Cards */}

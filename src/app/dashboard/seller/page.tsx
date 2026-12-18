@@ -14,6 +14,7 @@ import {
   MapPin,
   Tag,
   TrendingUp,
+  Pencil,
 } from "lucide-react";
 
 interface SellerListing {
@@ -285,6 +286,14 @@ export default function SellerDashboardPage() {
                       <Eye className="h-3.5 w-3.5" />
                       View
                     </Link>
+
+                    <Link
+  href={`/dashboard/seller/listings/${item._id}/edit`}
+  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-brand hover:text-brand transition"
+>
+  <Pencil className="h-3.5 w-3.5" />
+  Edit
+</Link>
 
                     <button
                       disabled={isBusy}

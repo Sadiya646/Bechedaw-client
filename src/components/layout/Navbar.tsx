@@ -283,15 +283,20 @@ export default function Navbar() {
                           </>
                         )}
 
-                        <Link
-                          href={`${getDashboardHref(userRole)}/profile`}
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <Settings className="h-4 w-4" />
-                          Profile Settings
-                        </Link>
-
+  <Link
+  href={
+    userRole === "admin"
+      ? "/dashboard/admin/profile"
+      : userRole === "seller"
+      ? "/dashboard/seller/profile"
+      : "/dashboard/orders/profile"
+  }
+  onClick={() => setAccountOpen(false)}
+  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+>
+  <Settings className="h-4 w-4" />
+  Profile Settings
+</Link>
                         <button
                           onClick={handleLogout}
                           className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10"

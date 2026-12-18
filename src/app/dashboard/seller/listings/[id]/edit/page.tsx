@@ -47,8 +47,18 @@ export default function EditListingPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const userRole =
+    (session?.user as { role?: string } | undefined)?.role || "user";
+  const isSeller = userRole === "seller" || userRole === "admin";
+
   useEffect(() => {
-    if (!id) return;
+    if (!id || isPending) return;
+
+    if (!session?.user || !isSeller) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(false);
+      return;
+    }
 
     const fetchListing = async () => {
       setLoading(true);
@@ -58,6 +68,17 @@ export default function EditListingPage() {
         });
         if (!res.ok) throw new Error("Not found");
         const data: EditableListing = await res.json();
+
+        // Owner check (admin can edit any listing)
+        if (
+          userRole !== "admin" &&
+          data.sellerId &&
+          data.sellerId !== session.user.id
+        ) {
+          toast.error("You can only edit your own listings.");
+          router.push("/dashboard/seller");
+          return;
+        }
 
         setTitle(data.title || "");
         setPrice(String(data.price || ""));
@@ -73,7 +94,7 @@ export default function EditListingPage() {
     };
 
     fetchListing();
-  }, [id, router]);
+  }, [id, router, isPending, session?.user, isSeller, userRole]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +102,12 @@ export default function EditListingPage() {
     if (!session?.user) {
       toast.error("Please login first.");
       router.push("/login");
+      return;
+    }
+
+    if (!isSeller) {
+      toast.error("Only approved sellers can edit listings.");
+      router.push("/become-seller");
       return;
     }
 
@@ -100,6 +127,8 @@ export default function EditListingPage() {
           condition,
           location: location.trim(),
           description: description.trim(),
+          sellerId: session.user.id,
+          userRole,
         }),
       });
 
@@ -123,6 +152,41 @@ export default function EditListingPage() {
     return (
       <div className="container-page flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  if (!session?.user) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Please login to edit listings
+        </h1>
+        <Link
+          href="/login"
+          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Go to Login
+        </Link>
+      </div>
+    );
+  }
+
+  if (!isSeller) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Seller Access Only
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Only approved sellers can edit listings on Bechedaw.
+        </p>
+        <Link
+          href="/become-seller"
+          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Become a Seller
+        </Link>
       </div>
     );
   }

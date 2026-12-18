@@ -16,6 +16,17 @@ import {
   TrendingUp,
   Pencil,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 interface SellerListing {
   _id: string;
@@ -90,8 +101,6 @@ export default function SellerDashboardPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this ad?")) return;
-
     setActionId(id);
     try {
       const res = await fetch(`${API_URL}/api/listings/${id}`, {
@@ -146,7 +155,11 @@ export default function SellerDashboardPage() {
             Seller Dashboard
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Welcome back, <span className="font-semibold text-foreground">{session.user.name}</span>. Manage your ads below.
+            Welcome back,{" "}
+            <span className="font-semibold text-foreground">
+              {session.user.name}
+            </span>
+            . Manage your ads below.
           </p>
         </div>
 
@@ -288,12 +301,12 @@ export default function SellerDashboardPage() {
                     </Link>
 
                     <Link
-  href={`/dashboard/seller/listings/${item._id}/edit`}
-  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-brand hover:text-brand transition"
->
-  <Pencil className="h-3.5 w-3.5" />
-  Edit
-</Link>
+                      href={`/dashboard/seller/listings/${item._id}/edit`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-brand hover:text-brand transition"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Link>
 
                     <button
                       disabled={isBusy}
@@ -304,14 +317,38 @@ export default function SellerDashboardPage() {
                       {isSold ? "Mark Active" : "Mark Sold"}
                     </button>
 
-                    <button
-                      disabled={isBusy}
-                      onClick={() => handleDelete(item._id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50 transition"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
+                    <AlertDialog>
+                      <AlertDialogTrigger
+                        disabled={isBusy}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50 transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </AlertDialogTrigger>
+
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>
+                            Are you absolutely sure?
+                          </AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete{" "}
+                            <strong>{item.title}</strong>. This action cannot be
+                            undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => handleDelete(item._id)}
+                            className="bg-destructive text-white hover:bg-destructive/90"
+                          >
+                            Yes, Delete
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
               );

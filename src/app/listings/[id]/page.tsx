@@ -13,9 +13,9 @@ import {
   Eye,
   Clock,
   ShoppingBag,
-  Share2,
   CheckCircle2,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { mockReviews } from "@/lib/mock-data";
@@ -53,6 +53,10 @@ export default function ListingDetailsPage() {
   const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [wishlisted, setWishlisted] = useState(false);
+
+  const userRole =
+    (session?.user as { role?: string } | undefined)?.role || "user";
+  const isSellerAccount = userRole === "seller";
 
   // Check if item is already in user's wishlist
   useEffect(() => {
@@ -144,6 +148,10 @@ export default function ListingDetailsPage() {
     );
   }
 
+  const isOwner = Boolean(
+    session?.user?.id && listing.sellerId === session.user.id
+  );
+
   const handleToggleWishlist = async () => {
     if (!session?.user) {
       toast.error("Please login first to save items.");
@@ -174,15 +182,17 @@ export default function ListingDetailsPage() {
   };
 
   const handleBuyNow = () => {
+    if (isSellerAccount) {
+      toast.error("Seller accounts are not allowed to buy items.");
+      return;
+    }
+    if (!session?.user) {
+      toast.error("Please login first to place an order.");
+      router.push("/login");
+      return;
+    }
     toast.success("Proceeding to checkout...");
     router.push(`/checkout?listingId=${listing._id}`);
-  };
-
-  const handleShare = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard.writeText(window.location.href);
-      toast.success("Listing link copied!");
-    }
   };
 
   return (
@@ -199,21 +209,23 @@ export default function ListingDetailsPage() {
 
         <div className="flex items-center gap-2">
           <ShareButton
-  title={listing.title}
-  price={listing.price}
-  listingId={listing._id}
-/>
-          <button
-            onClick={handleToggleWishlist}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"
-          >
-            <Heart
-              className={`h-3.5 w-3.5 ${
-                wishlisted ? "fill-red-500 text-red-500" : ""
-              }`}
-            />
-            {wishlisted ? "Saved" : "Save"}
-          </button>
+            title={listing.title}
+            price={listing.price}
+            listingId={listing._id}
+          />
+          {!isSellerAccount && (
+            <button
+              onClick={handleToggleWishlist}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"
+            >
+              <Heart
+                className={`h-3.5 w-3.5 ${
+                  wishlisted ? "fill-red-500 text-red-500" : ""
+                }`}
+              />
+              {wishlisted ? "Saved" : "Save"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -343,13 +355,36 @@ export default function ListingDetailsPage() {
                 </p>
               </div>
 
-              <button
-                onClick={handleBuyNow}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-bold text-white shadow-md transition hover:bg-brand-dark"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                Buy Now Securely
-              </button>
+              {isSellerAccount ? (
+                <div className="mt-6 space-y-2.5">
+                  <button
+                    disabled
+                    className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-muted py-3 text-sm font-bold text-muted-foreground"
+                  >
+                    Seller accounts cannot buy items
+                  </button>
+                  <p className="text-center text-xs text-muted-foreground">
+                    Please login with a Buyer account to purchase products.
+                  </p>
+                  {isOwner && (
+                    <Link
+                      href={`/dashboard/seller/listings/${listing._id}/edit`}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand py-2.5 text-sm font-bold text-brand hover:bg-brand hover:text-white transition"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit Your Listing
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={handleBuyNow}
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-bold text-white shadow-md transition hover:bg-brand-dark"
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  Buy Now Securely
+                </button>
+              )}
 
               <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />

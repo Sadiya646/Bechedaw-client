@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Heart, MapPin, ShieldCheck, Star } from "lucide-react";
 import { toast } from "sonner";
+import { useSession } from "@/lib/auth-client";
 import { Listing } from "@/lib/types";
 
 interface ListingCardProps {
   listing: Listing;
 }
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const conditionStyles: Record<Listing["condition"], string> = {
   new: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
@@ -18,15 +22,59 @@ const conditionStyles: Record<Listing["condition"], string> = {
 };
 
 export default function ListingCard({ listing }: ListingCardProps) {
+  const router = useRouter();
+  const { data: session } = useSession();
   const [wishlisted, setWishlisted] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
-  const toggleWishlist = (e: React.MouseEvent) => {
+  // Sync initial wishlist state from MongoDB
+  useEffect(() => {
+    if (!session?.user?.id || !listing._id) return;
+
+    fetch(`${API_URL}/api/wishlist/${session.user.id}/${listing._id}`)
+      .then((res) => res.json())
+      .then((data: { saved?: boolean }) => setWishlisted(!!data.saved))
+      .catch(() => {});
+  }, [session?.user?.id, listing._id]);
+
+  const toggleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setWishlisted((prev) => !prev);
-    toast.success(
-      wishlisted ? "Removed from wishlist" : "Saved to wishlist!"
-    );
+
+    if (!session?.user?.id) {
+      toast.error("Please login first to save items.");
+      router.push("/login");
+      return;
+    }
+
+    if (toggling) return;
+    setToggling(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/wishlist/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: session.user.id,
+          listingId: listing._id,
+          title: listing.title,
+          price: listing.price,
+          image: listing.images?.[0] || "",
+          location: listing.location,
+          condition: listing.condition,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed");
+
+      const data: { saved: boolean; message: string } = await res.json();
+      setWishlisted(data.saved);
+      toast.success(data.message);
+    } catch {
+      toast.error("Could not update wishlist.");
+    } finally {
+      setToggling(false);
+    }
   };
 
   return (
@@ -37,7 +85,7 @@ export default function ListingCard({ listing }: ListingCardProps) {
         className="relative aspect-[16/10] w-full overflow-hidden bg-muted"
       >
         <img
-          src={listing.images[0] || "/placeholder-product.png"}
+          src={listing.images?.[0] || "/placeholder-product.png"}
           alt={listing.title}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
@@ -52,8 +100,9 @@ export default function ListingCard({ listing }: ListingCardProps) {
         {/* Wishlist Button */}
         <button
           onClick={toggleWishlist}
+          disabled={toggling}
           aria-label="Toggle wishlist"
-          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition hover:scale-110"
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition hover:scale-110 disabled:opacity-60"
         >
           <Heart
             className={`h-4 w-4 ${
@@ -72,7 +121,7 @@ export default function ListingCard({ listing }: ListingCardProps) {
           </span>
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
-              conditionStyles[listing.condition]
+              conditionStyles[listing.condition] || conditionStyles.used
             }`}
           >
             {listing.condition}

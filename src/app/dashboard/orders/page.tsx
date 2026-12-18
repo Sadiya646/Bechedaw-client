@@ -34,6 +34,7 @@ export default function MyOrdersPage() {
 
   useEffect(() => {
     if (!session?.user?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!isPending) setLoading(false);
       return;
     }

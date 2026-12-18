@@ -53,6 +53,8 @@ export default function Navbar() {
     | undefined;
 
   const userRole = user?.role || "user";
+  const isSeller = userRole === "seller" || userRole === "admin";
+  const isBuyer = userRole === "user";
 
   const handleLogout = async () => {
     await signOut();
@@ -73,7 +75,8 @@ export default function Navbar() {
 
   const getDashboardHref = (role: string) => {
     if (role === "admin") return "/dashboard/admin";
-    return "/dashboard/seller";
+    if (role === "seller") return "/dashboard/seller";
+    return "/dashboard/orders";
   };
 
   return (
@@ -95,18 +98,22 @@ export default function Navbar() {
 
           <div className="flex items-center gap-4">
             <Link
-              href="/dashboard/seller/listings/create"
+              href={isSeller ? "/dashboard/seller/listings/create" : "/become-seller"}
               className="hover:text-brand transition"
             >
-              Become a Seller
+              {isSeller ? "Post an Ad" : "Become a Seller"}
             </Link>
-            <span className="text-border">|</span>
-            <Link
-              href={user ? "/dashboard/orders" : "/login"}
-              className="hover:text-brand transition"
-            >
-              Track Order
-            </Link>
+            {isBuyer && (
+              <>
+                <span className="text-border">|</span>
+                <Link
+                  href={user ? "/dashboard/orders" : "/login"}
+                  className="hover:text-brand transition"
+                >
+                  Track Order
+                </Link>
+              </>
+            )}
             <span className="text-border">|</span>
             <Link href="/contact" className="hover:text-brand transition">
               Help
@@ -232,41 +239,49 @@ export default function Navbar() {
                           Dashboard
                         </Link>
 
-                        <Link
-                          href="/dashboard/seller/listings/create"
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
-                        >
-                          <PlusCircle className="h-4 w-4" />
-                          Post New Ad
-                        </Link>
+                        {isSeller && (
+                          <>
+                            <Link
+                              href="/dashboard/seller/listings/create"
+                              onClick={() => setAccountOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
+                            >
+                              <PlusCircle className="h-4 w-4" />
+                              Post New Ad
+                            </Link>
 
-                        <Link
-                          href="/dashboard/seller"
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <Package className="h-4 w-4" />
-                          My Listings
-                        </Link>
+                            <Link
+                              href="/dashboard/seller"
+                              onClick={() => setAccountOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                            >
+                              <Package className="h-4 w-4" />
+                              My Listings
+                            </Link>
+                          </>
+                        )}
 
-                        <Link
-                          href="/dashboard/orders"
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <ShoppingBag className="h-4 w-4" />
-                          My Orders
-                        </Link>
+                        {isBuyer && (
+                          <>
+                            <Link
+                              href="/dashboard/orders"
+                              onClick={() => setAccountOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                            >
+                              <ShoppingBag className="h-4 w-4" />
+                              My Orders
+                            </Link>
 
-                        <Link
-                          href="/wishlist"
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <Heart className="h-4 w-4" />
-                          Wishlist
-                        </Link>
+                            <Link
+                              href="/wishlist"
+                              onClick={() => setAccountOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                            >
+                              <Heart className="h-4 w-4" />
+                              Wishlist
+                            </Link>
+                          </>
+                        )}
 
                         <Link
                           href={`${getDashboardHref(userRole)}/profile`}
@@ -289,32 +304,44 @@ export default function Navbar() {
                   )}
                 </div>
 
-                {/* Wishlist */}
-                <Link
-                  href="/wishlist"
-                  className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
-                >
-                  <Heart className="h-5 w-5" />
-                  <span className="text-[11px] font-medium">Wishlist</span>
-                </Link>
+                {/* Buyer-only Wishlist & Orders */}
+                {isBuyer && (
+                  <>
+                    <Link
+                      href="/wishlist"
+                      className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                    >
+                      <Heart className="h-5 w-5" />
+                      <span className="text-[11px] font-medium">Wishlist</span>
+                    </Link>
 
-                {/* Orders */}
-                <Link
-                  href="/dashboard/orders"
-                  className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
-                >
-                  <ShoppingBag className="h-5 w-5" />
-                  <span className="text-[11px] font-medium">Orders</span>
-                </Link>
+                    <Link
+                      href="/dashboard/orders"
+                      className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                    >
+                      <ShoppingBag className="h-5 w-5" />
+                      <span className="text-[11px] font-medium">Orders</span>
+                    </Link>
+                  </>
+                )}
 
-                {/* Post Ad Quick CTA */}
-                <Link
-                  href="/dashboard/seller/listings/create"
-                  className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
-                >
-                  <PlusCircle className="h-4 w-4" />
-                  Post Ad
-                </Link>
+                {/* Role-Based Quick CTA */}
+                {isSeller ? (
+                  <Link
+                    href="/dashboard/seller/listings/create"
+                    className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    Post Ad
+                  </Link>
+                ) : (
+                  <Link
+                    href="/become-seller"
+                    className="flex items-center gap-1.5 rounded-lg border border-brand px-3.5 py-2 text-xs font-bold text-brand hover:bg-brand hover:text-white transition"
+                  >
+                    Become a Seller
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -438,26 +465,47 @@ export default function Navbar() {
             {user ? (
               <div className="flex flex-col space-y-1">
                 <Link
-                  href="/dashboard/seller"
+                  href={getDashboardHref(userRole)}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                 >
                   Dashboard ({userRole})
                 </Link>
-                <Link
-                  href="/wishlist"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
-                >
-                  Wishlist
-                </Link>
-                <Link
-                  href="/dashboard/orders"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
-                >
-                  My Orders
-                </Link>
+                {isSeller ? (
+                  <Link
+                    href="/dashboard/seller/listings/create"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-accent"
+                  >
+                    Post New Ad
+                  </Link>
+                ) : (
+                  <Link
+                    href="/become-seller"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-accent"
+                  >
+                    Become a Seller
+                  </Link>
+                )}
+                {isBuyer && (
+                  <>
+                    <Link
+                      href="/wishlist"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      Wishlist
+                    </Link>
+                    <Link
+                      href="/dashboard/orders"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      My Orders
+                    </Link>
+                  </>
+                )}
                 <button
                   onClick={handleLogout}
                   className="rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive hover:bg-destructive/10"

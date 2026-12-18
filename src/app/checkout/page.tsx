@@ -43,6 +43,9 @@ function CheckoutContent() {
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery");
 
+  const userRole =
+    (session?.user as { role?: string } | undefined)?.role || "user";
+
   useEffect(() => {
     if (!listingId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -77,6 +80,11 @@ function CheckoutContent() {
       return;
     }
 
+    if (userRole === "seller") {
+      toast.error("Seller accounts are not allowed to buy items.");
+      return;
+    }
+
     if (!listing) return;
 
     if (!phone.trim() || !address.trim()) {
@@ -97,6 +105,7 @@ function CheckoutContent() {
           sellerId: listing.sellerId,
           sellerName: listing.sellerName || "Seller",
           buyerId: session.user.id,
+          buyerRole: userRole,
           buyerName: session.user.name || "Buyer",
           buyerPhone: phone.trim(),
           shippingAddress: address.trim(),
@@ -123,6 +132,26 @@ function CheckoutContent() {
     return (
       <div className="container-page flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  if (userRole === "seller") {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Seller accounts cannot place orders
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Please switch to a Buyer account to purchase items on Bechedaw.
+        </p>
+        <Link
+          href="/listings"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Listings
+        </Link>
       </div>
     );
   }

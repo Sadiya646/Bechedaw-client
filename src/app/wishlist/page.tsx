@@ -144,7 +144,7 @@ export default function WishlistPage() {
               key={item._id}
               className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm flex flex-col"
             >
-              <div className="relative aspect-[4/3] w-full bg-muted overflow-hidden">
+              <div className="relative aspect-4/3 w-full bg-muted overflow-hidden">
                 {item.image ? (
                   <img
                     src={item.image}

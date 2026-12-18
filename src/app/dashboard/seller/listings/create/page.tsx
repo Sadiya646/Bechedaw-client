@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
-import { toast } from "sonner"; // react-hot-toast hole: import toast from "react-hot-toast";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   Loader2,
@@ -55,6 +55,10 @@ export default function CreateListingPage() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
 
+  const userRole =
+    (session?.user as { role?: string } | undefined)?.role || "user";
+  const isSeller = userRole === "seller" || userRole === "admin";
+
   const selectedCatObj = CATEGORIES.find((c) => c.id === category);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,6 +106,12 @@ export default function CreateListingPage() {
       return;
     }
 
+    if (!isSeller) {
+      toast.error("Only approved sellers can post ads.");
+      router.push("/become-seller");
+      return;
+    }
+
     if (!title.trim() || !price || !description.trim()) {
       toast.error("Please fill in title, price, and description.");
       return;
@@ -123,6 +133,7 @@ export default function CreateListingPage() {
           images: imageUrl.trim() ? [imageUrl.trim()] : [],
           sellerId: session.user.id,
           sellerName: session.user.name || "Seller",
+          sellerRole: userRole,
         }),
       });
 
@@ -146,6 +157,41 @@ export default function CreateListingPage() {
     return (
       <div className="container-page flex min-h-[60vh] items-center justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-brand" />
+      </div>
+    );
+  }
+
+  if (!session?.user) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Please login to post an ad
+        </h1>
+        <Link
+          href="/login"
+          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Go to Login
+        </Link>
+      </div>
+    );
+  }
+
+  if (!isSeller) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <h1 className="font-display text-2xl font-bold text-foreground">
+          Seller Access Only
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Only approved sellers can post listings on Bechedaw.
+        </p>
+        <Link
+          href="/become-seller"
+          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Become a Seller
+        </Link>
       </div>
     );
   }
@@ -476,7 +522,7 @@ export default function CreateListingPage() {
                       ৳ {price ? Number(price).toLocaleString("en-IN") : "0"}
                     </p>
                     <span className="text-xs font-medium text-muted-foreground">
-                      by {session?.user?.name || "You"}
+                      by {session.user.name || "You"}
                     </span>
                   </div>
                 </div>

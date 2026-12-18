@@ -73,8 +73,7 @@ export default function Navbar() {
 
   const getDashboardHref = (role: string) => {
     if (role === "admin") return "/dashboard/admin";
-    if (role === "seller") return "/dashboard/seller";
-    return "/dashboard/user";
+    return "/dashboard/seller";
   };
 
   return (
@@ -95,12 +94,15 @@ export default function Navbar() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Link href="/become-seller" className="hover:text-brand transition">
+            <Link
+              href="/dashboard/seller/listings/create"
+              className="hover:text-brand transition"
+            >
               Become a Seller
             </Link>
             <span className="text-border">|</span>
             <Link
-              href={user ? `${getDashboardHref(userRole)}/orders` : "/login"}
+              href={user ? "/dashboard/orders" : "/login"}
               className="hover:text-brand transition"
             >
               Track Order
@@ -166,7 +168,7 @@ export default function Navbar() {
             </button>
           </form>
 
-          {/* Right Icon Actions (Logged out: Login/Register | Logged in: Account, Wishlist, Orders) */}
+          {/* Right Icon Actions */}
           <div className="hidden md:flex items-center gap-5 shrink-0">
             {isPending ? (
               <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
@@ -230,64 +232,40 @@ export default function Navbar() {
                           Dashboard
                         </Link>
 
-                        {<>
-                        
                         <Link
-  href="/dashboard/seller/listings/create"
-  onClick={() => setAccountOpen(false)}
-  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
->
-  <PlusCircle className="h-4 w-4" />
-  Post New Ad
-</Link> 
-                        
-                        
-                        </>
-
-&& (
-                          <>
-                            <Link
-                              href="/dashboard/seller/listings"
-                              onClick={() => setAccountOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                            >
-                              <Package className="h-4 w-4" />
-                              My Listings
-                            </Link>
-                            {user.sellerStatus === "approved" && (
-                              <Link
-                                href="/dashboard/seller/listings/create"
-                                onClick={() => setAccountOpen(false)}
-                                className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
-                              >
-                                <PlusCircle className="h-4 w-4" />
-                                Post New Ad
-                              </Link>
-                            )}
-                          </>
-                        )}
-
-<Link
-  href="/dashboard/seller/listings/create"
-  className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
->
-  <PlusCircle className="h-4 w-4" />
-  Post Ad
-</Link>
-
-
+                          href="/dashboard/seller/listings/create"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
+                        >
+                          <PlusCircle className="h-4 w-4" />
+                          Post New Ad
+                        </Link>
 
                         <Link
-                          href={
-                            userRole === "seller"
-                              ? "/dashboard/seller/purchases"
-                              : "/dashboard/user/orders"
-                          }
+                          href="/dashboard/seller"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <Package className="h-4 w-4" />
+                          My Listings
+                        </Link>
+
+                        <Link
+                          href="/dashboard/orders"
                           onClick={() => setAccountOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                         >
                           <ShoppingBag className="h-4 w-4" />
                           My Orders
+                        </Link>
+
+                        <Link
+                          href="/wishlist"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <Heart className="h-4 w-4" />
+                          Wishlist
                         </Link>
 
                         <Link
@@ -313,27 +291,29 @@ export default function Navbar() {
 
                 {/* Wishlist */}
                 <Link
-                  href="/dashboard/user"
+                  href="/wishlist"
                   className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
                 >
                   <Heart className="h-5 w-5" />
                   <span className="text-[11px] font-medium">Wishlist</span>
                 </Link>
 
-                {/* Orders / Cart */}
+                {/* Orders */}
                 <Link
-                  href={
-                    userRole === "seller"
-                      ? "/dashboard/seller/purchases"
-                      : "/dashboard/user/orders"
-                  }
+                  href="/dashboard/orders"
                   className="relative flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
                 >
                   <ShoppingBag className="h-5 w-5" />
                   <span className="text-[11px] font-medium">Orders</span>
-                  <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                    0
-                  </span>
+                </Link>
+
+                {/* Post Ad Quick CTA */}
+                <Link
+                  href="/dashboard/seller/listings/create"
+                  className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Post Ad
                 </Link>
               </>
             )}
@@ -458,11 +438,25 @@ export default function Navbar() {
             {user ? (
               <div className="flex flex-col space-y-1">
                 <Link
-                  href={getDashboardHref(userRole)}
+                  href="/dashboard/seller"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                 >
                   Dashboard ({userRole})
+                </Link>
+                <Link
+                  href="/wishlist"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                >
+                  Wishlist
+                </Link>
+                <Link
+                  href="/dashboard/orders"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                >
+                  My Orders
                 </Link>
                 <button
                   onClick={handleLogout}

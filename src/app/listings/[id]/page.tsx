@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useSession } from "@/lib/auth-client";
 import {
   ArrowLeft,
   Heart,
@@ -44,12 +45,22 @@ const getConditionStyle = (condition?: string) => {
 export default function ListingDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { data: session } = useSession();
   const id = params?.id as string;
 
   const [listing, setListing] = useState<ListingWithExtra | null>(null);
   const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [wishlisted, setWishlisted] = useState(false);
+
+  // Check if item is already in user's wishlist
+  useEffect(() => {
+    if (!session?.user?.id || !id) return;
+    fetch(`${API_URL}/api/wishlist/${session.user.id}/${id}`)
+      .then((r) => r.json())
+      .then((d: { saved?: boolean }) => setWishlisted(!!d.saved))
+      .catch(() => {});
+  }, [session?.user?.id, id]);
 
   useEffect(() => {
     if (!id) return;
@@ -132,6 +143,35 @@ export default function ListingDetailsPage() {
     );
   }
 
+  const handleToggleWishlist = async () => {
+    if (!session?.user) {
+      toast.error("Please login first to save items.");
+      router.push("/login");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/wishlist/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: session.user.id,
+          listingId: listing._id,
+          title: listing.title,
+          price: listing.price,
+          image: listing.images?.[0] || "",
+          location: listing.location,
+          condition: listing.condition,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      const data: { saved: boolean; message: string } = await res.json();
+      setWishlisted(data.saved);
+      toast.success(data.message);
+    } catch {
+      toast.error("Failed to update wishlist.");
+    }
+  };
+
   const handleBuyNow = () => {
     toast.success("Proceeding to checkout...");
     router.push(`/checkout?listingId=${listing._id}`);
@@ -165,12 +205,7 @@ export default function ListingDetailsPage() {
             Share
           </button>
           <button
-            onClick={() => {
-              setWishlisted((prev) => !prev);
-              toast.success(
-                wishlisted ? "Removed from wishlist" : "Saved to wishlist!"
-              );
-            }}
+            onClick={handleToggleWishlist}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"
           >
             <Heart

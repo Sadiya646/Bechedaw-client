@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "@/lib/auth-client";
@@ -10,7 +10,6 @@ import {
   X,
   Heart,
   ShoppingBag,
-  User as UserIcon,
   ShieldCheck,
   CreditCard,
   LayoutDashboard,
@@ -22,6 +21,8 @@ import {
 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
 const navLinks = [
   { label: "HOME", href: "/" },
   { label: "BROWSE LISTINGS", href: "/listings" },
@@ -29,6 +30,17 @@ const navLinks = [
   { label: "ABOUT US", href: "/about" },
   { label: "CONTACT", href: "/contact" },
 ];
+
+const getInitials = (name?: string) => {
+  if (!name) return "U";
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+};
 
 export default function Navbar() {
   const router = useRouter();
@@ -40,6 +52,9 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [catMenuOpen, setCatMenuOpen] = useState(false);
+
+  const [profileImage, setProfileImage] = useState("");
+  const [profileName, setProfileName] = useState("");
 
   const user = session?.user as
     | {
@@ -53,8 +68,30 @@ export default function Navbar() {
     | undefined;
 
   const userRole = user?.role || "user";
-  const isSeller = userRole === "seller" || userRole === "admin";
+  const isAdmin = userRole === "admin";
+  const isSeller = userRole === "seller";
   const isBuyer = userRole === "user";
+
+  // Fetch latest saved profile image & name from MongoDB
+  useEffect(() => {
+    if (!user?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setProfileImage("");
+      setProfileName("");
+      return;
+    }
+
+    setProfileImage(user.image || "");
+    setProfileName(user.name || "");
+
+    fetch(`${API_URL}/api/user/profile/${user.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.image) setProfileImage(data.image);
+        if (data?.name) setProfileName(data.name);
+      })
+      .catch(() => {});
+  }, [user?.id, user?.image, user?.name]);
 
   const handleLogout = async () => {
     await signOut();
@@ -79,6 +116,9 @@ export default function Navbar() {
     return "/dashboard/orders";
   };
 
+  const displayName = profileName || user?.name || "Profile";
+  const displayImage = profileImage || user?.image || "";
+
   return (
     <header className="sticky top-0 z-50 w-full bg-card shadow-sm">
       {/* 1. TOP UTILITY BAR */}
@@ -97,12 +137,18 @@ export default function Navbar() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Link
-              href={isSeller ? "/dashboard/seller/listings/create" : "/become-seller"}
-              className="hover:text-brand transition"
-            >
-              {isSeller ? "Post an Ad" : "Become a Seller"}
-            </Link>
+            {!isAdmin && (
+              <Link
+                href={
+                  isSeller
+                    ? "/dashboard/seller/listings/create"
+                    : "/become-seller"
+                }
+                className="hover:text-brand transition"
+              >
+                {isSeller ? "Post an Ad" : "Become a Seller"}
+              </Link>
+            )}
             {isBuyer && (
               <>
                 <span className="text-border">|</span>
@@ -114,7 +160,7 @@ export default function Navbar() {
                 </Link>
               </>
             )}
-            <span className="text-border">|</span>
+            {!isAdmin && <span className="text-border">|</span>}
             <Link href="/contact" className="hover:text-brand transition">
               Help
             </Link>
@@ -196,22 +242,27 @@ export default function Navbar() {
               </div>
             ) : (
               <>
-                {/* Account Dropdown */}
+                {/* Profile Dropdown (Shows Profile Image + Name instead of "Account") */}
                 <div className="relative">
                   <button
                     onClick={() => setAccountOpen((prev) => !prev)}
-                    className="flex flex-col items-center gap-0.5 text-foreground hover:text-brand transition"
+                    className="flex items-center gap-2 rounded-full border border-border bg-card pl-1 pr-3 py-1 shadow-sm hover:border-brand transition cursor-pointer"
                   >
-                    {user?.image ? (
-                      <img
-                        src={user.image}
-                        alt={user.name}
-                        className="h-6 w-6 rounded-full object-cover border border-border"
-                      />
-                    ) : (
-                      <UserIcon className="h-5 w-5" />
-                    )}
-                    <span className="text-[11px] font-medium">Account</span>
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
+                      {displayImage ? (
+                        <img
+                          src={displayImage}
+                          alt={displayName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        getInitials(displayName)
+                      )}
+                    </div>
+                    <span className="max-w-[100px] truncate text-xs font-bold text-foreground">
+                      {displayName}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </button>
 
                   {accountOpen && (
@@ -221,13 +272,26 @@ export default function Navbar() {
                         onClick={() => setAccountOpen(false)}
                       />
                       <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
-                        <div className="border-b border-border px-3 py-2 mb-1">
-                          <p className="text-sm font-semibold text-foreground truncate">
-                            {user.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground capitalize">
-                            {userRole} Account
-                          </p>
+                        <div className="flex items-center gap-2.5 border-b border-border px-3 py-2 mb-1">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
+                            {displayImage ? (
+                              <img
+                                src={displayImage}
+                                alt={displayName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              getInitials(displayName)
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground truncate">
+                              {displayName}
+                            </p>
+                            <p className="text-xs text-muted-foreground capitalize">
+                              {userRole} Account
+                            </p>
+                          </div>
                         </div>
 
                         <Link
@@ -236,7 +300,7 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                         >
                           <LayoutDashboard className="h-4 w-4" />
-                          Dashboard
+                          {isAdmin ? "Admin Dashboard" : "Dashboard"}
                         </Link>
 
                         {isSeller && (
@@ -283,20 +347,21 @@ export default function Navbar() {
                           </>
                         )}
 
-  <Link
-  href={
-    userRole === "admin"
-      ? "/dashboard/admin/profile"
-      : userRole === "seller"
-      ? "/dashboard/seller/profile"
-      : "/dashboard/orders/profile"
-  }
-  onClick={() => setAccountOpen(false)}
-  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
->
-  <Settings className="h-4 w-4" />
-  Profile Settings
-</Link>
+                        <Link
+                          href={
+                            isAdmin
+                              ? "/dashboard/admin/profile"
+                              : isSeller
+                              ? "/dashboard/seller/profile"
+                              : "/dashboard/orders/profile"
+                          }
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <Settings className="h-4 w-4" />
+                          Profile Settings
+                        </Link>
+
                         <button
                           onClick={handleLogout}
                           className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
@@ -331,7 +396,15 @@ export default function Navbar() {
                 )}
 
                 {/* Role-Based Quick CTA */}
-                {isSeller ? (
+                {isAdmin ? (
+                  <Link
+                    href="/dashboard/admin"
+                    className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Admin Panel
+                  </Link>
+                ) : isSeller ? (
                   <Link
                     href="/dashboard/seller/listings/create"
                     className="flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark transition"
@@ -469,14 +542,37 @@ export default function Navbar() {
           <div className="border-t border-border pt-3">
             {user ? (
               <div className="flex flex-col space-y-1">
+                <div className="flex items-center gap-2.5 px-3 py-2 mb-1">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
+                    {displayImage ? (
+                      <img
+                        src={displayImage}
+                        alt={displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      getInitials(displayName)
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {displayName}
+                    </p>
+                    <p className="text-xs text-muted-foreground capitalize">
+                      {userRole} Account
+                    </p>
+                  </div>
+                </div>
+
                 <Link
                   href={getDashboardHref(userRole)}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                 >
-                  Dashboard ({userRole})
+                  {isAdmin ? "Admin Dashboard" : `Dashboard (${userRole})`}
                 </Link>
-                {isSeller ? (
+
+                {isSeller && (
                   <Link
                     href="/dashboard/seller/listings/create"
                     onClick={() => setMobileOpen(false)}
@@ -484,17 +580,17 @@ export default function Navbar() {
                   >
                     Post New Ad
                   </Link>
-                ) : (
-                  <Link
-                    href="/become-seller"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-accent"
-                  >
-                    Become a Seller
-                  </Link>
                 )}
+
                 {isBuyer && (
                   <>
+                    <Link
+                      href="/become-seller"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-accent"
+                    >
+                      Become a Seller
+                    </Link>
                     <Link
                       href="/wishlist"
                       onClick={() => setMobileOpen(false)}
@@ -511,6 +607,7 @@ export default function Navbar() {
                     </Link>
                   </>
                 )}
+
                 <button
                   onClick={handleLogout}
                   className="rounded-lg px-3 py-2 text-left text-sm font-medium text-destructive hover:bg-destructive/10"

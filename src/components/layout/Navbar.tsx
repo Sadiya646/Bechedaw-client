@@ -23,6 +23,15 @@ import { mockCategories } from "@/lib/mock-data";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+interface NavCategory {
+  _id: string;
+  name: string;
+  slug?: string;
+  icon?: string;
+  image?: string;
+  listingCount?: number;
+}
+
 const navLinks = [
   { label: "HOME", href: "/" },
   { label: "BROWSE LISTINGS", href: "/listings" },
@@ -53,6 +62,7 @@ export default function Navbar() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [catMenuOpen, setCatMenuOpen] = useState(false);
 
+  const [categories, setCategories] = useState<NavCategory[]>(mockCategories);
   const [profileImage, setProfileImage] = useState("");
   const [profileName, setProfileName] = useState("");
 
@@ -71,6 +81,20 @@ export default function Navbar() {
   const isAdmin = userRole === "admin";
   const isSeller = userRole === "seller";
   const isBuyer = userRole === "user";
+
+  // Fetch live categories from MongoDB backend
+  useEffect(() => {
+    fetch(`${API_URL}/api/categories`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+        }
+      })
+      .catch(() => {
+        // Keep mockCategories as fallback if server is temporarily offline
+      });
+  }, []);
 
   // Fetch latest saved profile image & name from MongoDB
   useEffect(() => {
@@ -186,7 +210,7 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Center Search Bar + Category Select */}
+          {/* Center Search Bar + Live Category Select */}
           <form
             onSubmit={handleSearch}
             className="hidden md:flex flex-1 max-w-2xl items-center overflow-hidden rounded-lg border border-input bg-card focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition"
@@ -206,8 +230,8 @@ export default function Navbar() {
               className="bg-transparent px-3 py-2.5 text-sm text-foreground focus:outline-none cursor-pointer"
             >
               <option value="all">All Categories</option>
-              {mockCategories.map((cat) => (
-                <option key={cat._id} value={cat._id}>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat.slug || cat._id}>
                   {cat.name}
                 </option>
               ))}
@@ -456,14 +480,17 @@ export default function Navbar() {
                   onClick={() => setCatMenuOpen(false)}
                 />
                 <div className="absolute left-0 mt-3 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
-                  {mockCategories.map((cat) => (
+                  {categories.map((cat) => (
                     <Link
                       key={cat._id}
-                      href={`/listings?category=${cat._id}`}
+                      href={`/listings?category=${cat.slug || cat._id}`}
                       onClick={() => setCatMenuOpen(false)}
                       className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground hover:bg-accent hover:text-accent-foreground transition"
                     >
-                      <span>{cat.name}</span>
+                      <span className="flex items-center gap-2 truncate">
+                        {cat.icon && <span>{cat.icon}</span>}
+                        <span className="truncate">{cat.name}</span>
+                      </span>
                       <span className="text-xs text-muted-foreground">
                         {cat.listingCount ?? 0}
                       </span>

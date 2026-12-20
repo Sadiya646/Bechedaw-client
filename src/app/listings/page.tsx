@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { Search, SlidersHorizontal, X, PackageOpen, Loader2 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
 import { ListingCondition } from "@/lib/types";
@@ -9,13 +10,26 @@ import ListingCard from "@/components/listings/ListingCard";
 const ITEMS_PER_PAGE = 6;
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export default function BrowseListingsPage() {
+interface CategoryOption {
+  _id: string;
+  name: string;
+  slug?: string;
+}
+
+function BrowseListingsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const urlCategory = searchParams.get("category") || "all";
+  const urlSearch = searchParams.get("search") || "";
+
   const [allListings, setAllListings] = useState<any[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>(mockCategories);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState(urlSearch);
+  const [category, setCategory] = useState(urlCategory);
   const [condition, setCondition] = useState<"all" | ListingCondition>("all");
   const [location, setLocation] = useState("all");
   const [minPrice, setMinPrice] = useState("");
@@ -23,6 +37,28 @@ export default function BrowseListingsPage() {
   const [sortBy, setSortBy] = useState("newest");
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  // Sync local filter state when URL changes (e.g. clicking another category in Navbar)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCategory(urlCategory);
+    setSearch(urlSearch);
+    setCurrentPage(1);
+  }, [urlCategory, urlSearch]);
+
+  // Fetch live categories from backend
+  useEffect(() => {
+    fetch(`${API_URL}/api/categories`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+        }
+      })
+      .catch(() => {
+        // Keep mockCategories as fallback
+      });
+  }, []);
 
   // Fetch live listings from Express + MongoDB backend
   useEffect(() => {
@@ -36,8 +72,10 @@ export default function BrowseListingsPage() {
         if (!res.ok) throw new Error("Failed to load listings");
         const data = await res.json();
         setAllListings(Array.isArray(data) ? data : data.items || []);
-      } catch (err) {
-        setError("Could not load listings from server. Make sure backend is running.");
+      } catch {
+        setError(
+          "Could not load listings from server. Make sure backend is running."
+        );
       } finally {
         setLoading(false);
       }
@@ -68,9 +106,27 @@ export default function BrowseListingsPage() {
     }
 
     if (category !== "all") {
-      result = result.filter(
-        (item) => item.category === category || item.categoryId === category
+      const selectedCat = category.toLowerCase().trim();
+      const matchedCatObj = categories.find(
+        (c) =>
+          c._id?.toLowerCase() === selectedCat ||
+          c.slug?.toLowerCase() === selectedCat ||
+          c.name?.toLowerCase() === selectedCat
       );
+
+      result = result.filter((item) => {
+        const itemCat = String(item.category || "").toLowerCase().trim();
+        const itemCatId = String(item.categoryId || "").toLowerCase().trim();
+        return (
+          itemCat === selectedCat ||
+          itemCatId === selectedCat ||
+          (matchedCatObj &&
+            (itemCat === matchedCatObj.name.toLowerCase().trim() ||
+              itemCat === (matchedCatObj.slug || "").toLowerCase().trim() ||
+              itemCat === matchedCatObj._id.toLowerCase().trim() ||
+              itemCatId === matchedCatObj._id.toLowerCase().trim()))
+        );
+      });
     }
 
     if (condition !== "all") {
@@ -106,9 +162,22 @@ export default function BrowseListingsPage() {
     }
 
     return result;
-  }, [allListings, search, category, condition, location, minPrice, maxPrice, sortBy]);
+  }, [
+    allListings,
+    categories,
+    search,
+    category,
+    condition,
+    location,
+    minPrice,
+    maxPrice,
+    sortBy,
+  ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredListings.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredListings.length / ITEMS_PER_PAGE)
+  );
   const paginatedListings = filteredListings.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
@@ -123,6 +192,7 @@ export default function BrowseListingsPage() {
     setMaxPrice("");
     setSortBy("newest");
     setCurrentPage(1);
+    router.push("/listings");
   };
 
   return (
@@ -220,8 +290,8 @@ export default function BrowseListingsPage() {
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-brand focus:outline-none"
               >
                 <option value="all">All Categories</option>
-                {mockCategories.map((cat) => (
-                  <option key={cat._id} value={cat._id}>
+                {categories.map((cat) => (
+                  <option key={cat._id} value={cat.slug || cat._id}>
                     {cat.name}
                   </option>
                 ))}
@@ -393,5 +463,19 @@ export default function BrowseListingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function BrowseListingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page flex min-h-[60vh] items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
+        </div>
+      }
+    >
+      <BrowseListingsContent />
+    </Suspense>
   );
 }

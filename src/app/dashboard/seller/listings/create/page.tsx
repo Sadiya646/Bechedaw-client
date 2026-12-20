@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
@@ -13,24 +13,17 @@ import {
   Image as ImageIcon,
   Sparkles,
   CheckCircle2,
-  Smartphone,
-  Laptop,
-  Sofa,
-  Bike,
-  Shirt,
-  Cpu,
   ShieldCheck,
   Eye,
 } from "lucide-react";
+import { mockCategories } from "@/lib/mock-data";
 
-const CATEGORIES = [
-  { id: "electronics", name: "Electronics", icon: Cpu },
-  { id: "phones", name: "Mobile Phones", icon: Smartphone },
-  { id: "laptops", name: "Laptops & PC", icon: Laptop },
-  { id: "furniture", name: "Furniture", icon: Sofa },
-  { id: "vehicles", name: "Bikes & Vehicles", icon: Bike },
-  { id: "fashion", name: "Fashion", icon: Shirt },
-];
+interface CategoryOption {
+  _id: string;
+  name: string;
+  slug?: string;
+  icon?: string;
+}
 
 const CONDITIONS = [
   { value: "New", label: "Brand New", desc: "Unused, sealed box" },
@@ -45,9 +38,12 @@ export default function CreateListingPage() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
 
+  const [categories, setCategories] = useState<CategoryOption[]>(mockCategories);
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("phones");
+  const [category, setCategory] = useState(
+    mockCategories[0]?.slug || mockCategories[0]?._id || "electronics"
+  );
   const [condition, setCondition] = useState("Used - Like New");
   const [location, setLocation] = useState("Dhanmondi, Dhaka");
   const [imageUrl, setImageUrl] = useState("");
@@ -59,11 +55,34 @@ export default function CreateListingPage() {
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isSeller = userRole === "seller" || userRole === "admin";
 
-  const selectedCatObj = CATEGORIES.find((c) => c.id === category);
+  // Fetch live categories from MongoDB backend
+  useEffect(() => {
+    fetch(`${API_URL}/api/categories`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+          setCategory(data[0].slug || data[0]._id);
+        }
+      })
+      .catch(() => {
+        // Keep mockCategories as fallback if server is temporarily offline
+      });
+  }, []);
 
+  const selectedCatObj = categories.find(
+    (c) => (c.slug || c._id) === category
+  );
+
+  // Upload image via Next.js server proxy (/api/upload)
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file.");
+      return;
+    }
 
     if (file.size > 5 * 1024 * 1024) {
       toast.error("Image size must be under 5MB.");
@@ -75,23 +94,20 @@ export default function CreateListingPage() {
       const formData = new FormData();
       formData.append("image", file);
 
-      const res = await fetch(
-        `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
 
       const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error?.message || "Upload failed");
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || "Upload failed");
       }
 
-      setImageUrl(data.data.url);
+      setImageUrl(data.url);
       toast.success("Image uploaded successfully!");
     } catch {
-      toast.error("Failed to upload image. Check your ImgBB API key.");
+      toast.error("Failed to upload image. Try again or paste a direct URL.");
     } finally {
       setUploading(false);
     }
@@ -225,7 +241,7 @@ export default function CreateListingPage() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* LEFT: Form Section (7 cols) */}
           <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6">
-            {/* 1. Category Selector */}
+            {/* 1. Live Category Selector */}
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
@@ -236,25 +252,21 @@ export default function CreateListingPage() {
                 </h2>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {CATEGORIES.map((cat) => {
-                  const Icon = cat.icon;
-                  const active = category === cat.id;
+                {categories.map((cat) => {
+                  const catValue = cat.slug || cat._id;
+                  const active = category === catValue;
                   return (
                     <button
                       type="button"
-                      key={cat.id}
-                      onClick={() => setCategory(cat.id)}
+                      key={cat._id}
+                      onClick={() => setCategory(catValue)}
                       className={`group flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition ${
                         active
                           ? "border-brand bg-brand/10 text-brand shadow-sm ring-1 ring-brand"
                           : "border-border bg-background text-foreground hover:border-brand/50 hover:bg-muted/50"
                       }`}
                     >
-                      <Icon
-                        className={`h-6 w-6 transition ${
-                          active ? "text-brand" : "text-muted-foreground group-hover:text-brand"
-                        }`}
-                      />
+                      <span className="text-2xl">{cat.icon || "📦"}</span>
                       <span className="text-xs font-semibold">{cat.name}</span>
                     </button>
                   );
@@ -378,7 +390,7 @@ export default function CreateListingPage() {
               </div>
             </div>
 
-            {/* 3. Product Photo (ImgBB Upload) */}
+            {/* 3. Product Photo (via /api/upload proxy) */}
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
@@ -395,7 +407,7 @@ export default function CreateListingPage() {
                   <>
                     <Loader2 className="h-8 w-8 animate-spin text-brand" />
                     <span className="text-sm font-semibold text-brand">
-                      Uploading to ImgBB...
+                      Uploading image...
                     </span>
                   </>
                 ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Search, SlidersHorizontal, X, PackageOpen, Loader2 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
@@ -16,6 +16,19 @@ interface CategoryOption {
   slug?: string;
 }
 
+const COMMON_LOCATIONS = [
+  "Dhaka",
+  "Dhanmondi",
+  "Mirpur",
+  "Uttara",
+  "Gulshan",
+  "Banani",
+  "Chattogram",
+  "Sylhet",
+  "Rajshahi",
+  "Khulna",
+];
+
 function BrowseListingsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -23,12 +36,16 @@ function BrowseListingsContent() {
   const urlCategory = searchParams.get("category") || "all";
   const urlSearch = searchParams.get("search") || "";
 
-  const [allListings, setAllListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<any[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [categories, setCategories] = useState<CategoryOption[]>(mockCategories);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [search, setSearch] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
   const [category, setCategory] = useState(urlCategory);
   const [condition, setCondition] = useState<"all" | ListingCondition>("all");
   const [location, setLocation] = useState("all");
@@ -38,13 +55,23 @@ function BrowseListingsContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Sync local filter state when URL changes (e.g. clicking another category in Navbar)
+  // Sync URL query params (e.g. clicking a category from Navbar/Home)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCategory(urlCategory);
     setSearch(urlSearch);
+    setDebouncedSearch(urlSearch);
     setCurrentPage(1);
   }, [urlCategory, urlSearch]);
+
+  // Debounce search input so we don't spam the backend on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Fetch live categories from backend
   useEffect(() => {
@@ -60,18 +87,32 @@ function BrowseListingsContent() {
       });
   }, []);
 
-  // Fetch live listings from Express + MongoDB backend
+  // Backend-driven fetch (search, filter, sort, pagination handled by MongoDB)
   useEffect(() => {
     const fetchListings = async () => {
       setLoading(true);
       setError("");
       try {
-        const res = await fetch(`${API_URL}/api/listings?limit=100`, {
+        const params = new URLSearchParams();
+        if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+        if (category && category !== "all") params.set("category", category);
+        if (condition && condition !== "all") params.set("condition", condition);
+        if (location && location !== "all") params.set("location", location);
+        if (minPrice !== "") params.set("minPrice", minPrice);
+        if (maxPrice !== "") params.set("maxPrice", maxPrice);
+        if (sortBy) params.set("sort", sortBy);
+        params.set("page", String(currentPage));
+        params.set("limit", String(ITEMS_PER_PAGE));
+
+        const res = await fetch(`${API_URL}/api/listings?${params.toString()}`, {
           cache: "no-store",
         });
         if (!res.ok) throw new Error("Failed to load listings");
+
         const data = await res.json();
-        setAllListings(Array.isArray(data) ? data : data.items || []);
+        setListings(Array.isArray(data) ? data : data.items || []);
+        setTotalCount(data.total ?? (Array.isArray(data) ? data.length : 0));
+        setTotalPages(Math.max(1, data.totalPages || 1));
       } catch {
         setError(
           "Could not load listings from server. Make sure backend is running."
@@ -80,111 +121,22 @@ function BrowseListingsContent() {
         setLoading(false);
       }
     };
+
     fetchListings();
-  }, []);
-
-  // Extract unique locations from live data
-  const locations = useMemo(() => {
-    const set = new Set(
-      allListings.map((item) => item.location).filter(Boolean)
-    );
-    return Array.from(set);
-  }, [allListings]);
-
-  // Filter + Sort
-  const filteredListings = useMemo(() => {
-    let result = [...allListings];
-
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.title?.toLowerCase().includes(q) ||
-          item.description?.toLowerCase().includes(q) ||
-          item.location?.toLowerCase().includes(q)
-      );
-    }
-
-    if (category !== "all") {
-      const selectedCat = category.toLowerCase().trim();
-      const matchedCatObj = categories.find(
-        (c) =>
-          c._id?.toLowerCase() === selectedCat ||
-          c.slug?.toLowerCase() === selectedCat ||
-          c.name?.toLowerCase() === selectedCat
-      );
-
-      result = result.filter((item) => {
-        const itemCat = String(item.category || "").toLowerCase().trim();
-        const itemCatId = String(item.categoryId || "").toLowerCase().trim();
-        return (
-          itemCat === selectedCat ||
-          itemCatId === selectedCat ||
-          (matchedCatObj &&
-            (itemCat === matchedCatObj.name.toLowerCase().trim() ||
-              itemCat === (matchedCatObj.slug || "").toLowerCase().trim() ||
-              itemCat === matchedCatObj._id.toLowerCase().trim() ||
-              itemCatId === matchedCatObj._id.toLowerCase().trim()))
-        );
-      });
-    }
-
-    if (condition !== "all") {
-      result = result.filter(
-        (item) => item.condition?.toLowerCase() === condition.toLowerCase()
-      );
-    }
-
-    if (location !== "all") {
-      result = result.filter((item) => item.location === location);
-    }
-
-    if (minPrice !== "") {
-      result = result.filter((item) => Number(item.price) >= Number(minPrice));
-    }
-
-    if (maxPrice !== "") {
-      result = result.filter((item) => Number(item.price) <= Number(maxPrice));
-    }
-
-    // Sorting
-    if (sortBy === "price_asc") {
-      result.sort((a, b) => Number(a.price) - Number(b.price));
-    } else if (sortBy === "price_desc") {
-      result.sort((a, b) => Number(b.price) - Number(a.price));
-    } else if (sortBy === "popular") {
-      result.sort((a, b) => (b.views || 0) - (a.views || 0));
-    } else {
-      result.sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    }
-
-    return result;
   }, [
-    allListings,
-    categories,
-    search,
+    debouncedSearch,
     category,
     condition,
     location,
     minPrice,
     maxPrice,
     sortBy,
+    currentPage,
   ]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredListings.length / ITEMS_PER_PAGE)
-  );
-  const paginatedListings = filteredListings.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
 
   const resetFilters = () => {
     setSearch("");
+    setDebouncedSearch("");
     setCategory("all");
     setCondition("all");
     setLocation("all");
@@ -204,7 +156,7 @@ function BrowseListingsContent() {
             Browse Listings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Showing {filteredListings.length} verified pre-owned products
+            Showing {listings.length} of {totalCount} verified pre-owned products
           </p>
         </div>
 
@@ -266,10 +218,7 @@ function BrowseListingsContent() {
                 <input
                   type="text"
                   value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => setSearch(e.target.value)}
                   placeholder="Title or keyword..."
                   className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-3 text-sm focus:border-brand focus:outline-none"
                 />
@@ -365,7 +314,7 @@ function BrowseListingsContent() {
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-brand focus:outline-none"
               >
                 <option value="all">All Locations</option>
-                {locations.map((loc) => (
+                {COMMON_LOCATIONS.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
@@ -398,7 +347,7 @@ function BrowseListingsContent() {
             <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
               <p className="text-sm font-semibold text-destructive">{error}</p>
             </div>
-          ) : paginatedListings.length === 0 ? (
+          ) : listings.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-20 text-center">
               <PackageOpen className="h-12 w-12 text-muted-foreground" />
               <h3 className="mt-3 text-lg font-bold text-foreground">
@@ -417,7 +366,7 @@ function BrowseListingsContent() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                {paginatedListings.map((item) => (
+                {listings.map((item) => (
                   <ListingCard key={item._id} listing={item} />
                 ))}
               </div>

@@ -3,401 +3,364 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
-import { toast } from "sonner";
 import {
-  PlusCircle,
-  Package,
+  ArrowRight,
   CheckCircle2,
-  Trash2,
-  Eye,
+  Clock,
   Loader2,
-  MapPin,
-  Tag,
-  TrendingUp,
-  Pencil,
+  Package,
+  PlusCircle,
   ShoppingBag,
+  Sparkles,
+  Store,
+  TrendingUp,
+  Truck,
+  Wallet,
+  Eye,
+  AlertCircle,
 } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 interface SellerListing {
   _id: string;
   title: string;
   price: number;
-  category: string;
-  condition: string;
-  location: string;
+  status: string;
+  views?: number;
   images?: string[];
-  status: "active" | "sold" | "deleted";
-  createdAt: string;
+  category?: string;
+  createdAt?: string;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+interface SellerOrder {
+  _id: string;
+  listingTitle: string;
+  price: number;
+  buyerName: string;
+  status: string;
+  paymentStatus?: string;
+  createdAt?: string;
+}
 
 export default function SellerDashboardPage() {
   const { data: session, isPending } = useSession();
   const [listings, setListings] = useState<SellerListing[]>([]);
+  const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [actionId, setActionId] = useState<string | null>(null);
 
-  const userRole =
-    (session?.user as { role?: string } | undefined)?.role || "user";
-  const isSeller = userRole === "seller" || userRole === "admin";
+  const user = session?.user as
+    | { id: string; name: string; role?: string; sellerStatus?: string }
+    | undefined;
+  const sellerId = user?.id;
 
   useEffect(() => {
-    if (!session?.user?.id || !isSeller) {
+    if (!sellerId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!isPending) setLoading(false);
       return;
     }
 
-    const fetchMyListings = async () => {
-      setLoading(true);
+    const loadData = async () => {
       try {
-        const res = await fetch(
-          `${API_URL}/api/seller/listings/${session.user.id}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) throw new Error("Failed to load listings");
-        const data: SellerListing[] = await res.json();
-        setListings(data);
+        const [lRes, oRes] = await Promise.all([
+          fetch(`${API_URL}/api/seller/listings/${sellerId}`, { cache: "no-store" }),
+          fetch(`${API_URL}/api/orders/seller/${sellerId}`, { cache: "no-store" }),
+        ]);
+        const lData = lRes.ok ? await lRes.json() : [];
+        const oData = oRes.ok ? await oRes.json() : [];
+        setListings(Array.isArray(lData) ? lData : []);
+        setOrders(Array.isArray(oData) ? oData : []);
       } catch {
-        toast.error("Could not load your listings.");
+        setListings([]);
+        setOrders([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchMyListings();
-  }, [session?.user?.id, isPending, isSeller]);
-
-  const handleToggleStatus = async (item: SellerListing) => {
-    if (!session?.user?.id) return;
-    const newStatus = item.status === "sold" ? "active" : "sold";
-    setActionId(item._id);
-    try {
-      const res = await fetch(`${API_URL}/api/listings/${item._id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: newStatus,
-          sellerId: session.user.id,
-          userRole,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error || "Failed to update status.");
-        return;
-      }
-
-      setListings((prev) =>
-        prev.map((l) => (l._id === item._id ? { ...l, status: newStatus } : l))
-      );
-      toast.success(
-        newStatus === "sold" ? "Marked as Sold!" : "Listing reactivated!"
-      );
-    } catch {
-      toast.error("Failed to update status.");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    setActionId(id);
-    try {
-      const res = await fetch(`${API_URL}/api/listings/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!res.ok) throw new Error("Delete failed");
-
-      setListings((prev) => prev.filter((l) => l._id !== id));
-      toast.success("Ad deleted successfully.");
-    } catch {
-      toast.error("Failed to delete ad.");
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const activeCount = listings.filter((l) => l.status !== "sold").length;
-  const soldCount = listings.filter((l) => l.status === "sold").length;
-  const totalValue = listings.reduce((sum, l) => sum + Number(l.price || 0), 0);
+    loadData();
+  }, [sellerId, isPending]);
 
   if (isPending || loading) {
     return (
-      <div className="container-page flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-brand" />
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading seller dashboard...
+        </p>
       </div>
     );
   }
 
-  if (!session?.user) {
+  // Pending seller guard
+  if (user?.role === "seller" && user?.sellerStatus === "pending") {
     return (
-      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <h1 className="font-display text-2xl font-bold text-foreground">
-          Please login to access Seller Dashboard
-        </h1>
-        <Link
-          href="/login"
-          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          Go to Login
-        </Link>
-      </div>
-    );
-  }
-
-  if (!isSeller) {
-    return (
-      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <h1 className="font-display text-2xl font-bold text-foreground">
-          Seller Access Only
+      <div className="container-page max-w-2xl py-20 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
+          <AlertCircle className="h-8 w-8" />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-extrabold text-foreground">
+          Seller Account Pending Approval
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Only approved sellers can access the Seller Dashboard and manage ads.
+          Your seller application is currently under review by the admin team.
+          Once approved, you will be able to post listings and manage sales here.
         </p>
         <Link
-          href="/become-seller"
-          className="mt-4 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+          href="/"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition"
         >
-          Become a Seller
+          Back to Home
         </Link>
       </div>
     );
   }
 
+  const activeListings = listings.filter(
+    (l) => l.status === "active" || l.status === "approved"
+  ).length;
+  const pendingListings = listings.filter((l) => l.status === "pending").length;
+  const soldListings = listings.filter((l) => l.status === "sold").length;
+
+  const totalRevenue = orders
+    .filter((o) => o.status !== "cancelled")
+    .reduce((sum, o) => sum + Number(o.price || 0), 0);
+
+  const pendingShipments = orders.filter(
+    (o) => o.status === "pending" || o.status === "confirmed"
+  ).length;
+
   return (
-    <div className="container-page py-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-foreground sm:text-3xl">
-            Seller Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Welcome back,{" "}
-            <span className="font-semibold text-foreground">
-              {session.user.name}
+    <div className="container-page max-w-6xl py-8 space-y-6">
+      {/* Fancy Hero Banner */}
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-900 p-6 sm:p-8 text-white shadow-lg">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-400/15 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-amber-400/15 blur-2xl" />
+
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-emerald-200 backdrop-blur-sm">
+              <Store className="h-3.5 w-3.5" />
+              Seller Workspace
             </span>
-            . Manage your ads below.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/dashboard/seller/orders"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand bg-background px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand hover:text-white transition"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            Received Orders
-          </Link>
-
-          <Link
-            href="/dashboard/seller/listings/create"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-dark transition"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Post New Ad
-          </Link>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Active Ads
-            </span>
-            <Package className="h-5 w-5 text-brand" />
-          </div>
-          <p className="mt-2 text-3xl font-extrabold text-foreground">
-            {activeCount}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Sold Items
-            </span>
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-3xl font-extrabold text-foreground">
-            {soldCount}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Listed Value
-            </span>
-            <TrendingUp className="h-5 w-5 text-brand" />
-          </div>
-          <p className="mt-2 text-3xl font-extrabold text-brand">
-            ৳ {totalValue.toLocaleString("en-BD")}
-          </p>
-        </div>
-      </div>
-
-      {/* My Listings List */}
-      <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-        <div className="border-b border-border px-6 py-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-foreground">
-            My Listings ({listings.length})
-          </h2>
-        </div>
-
-        {listings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <Tag className="h-10 w-10 text-muted-foreground opacity-50" />
-            <h3 className="mt-3 text-base font-bold text-foreground">
-              You haven't posted any ads yet
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Start selling your pre-owned items on Bechedaw today.
+            <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
+              Welcome back, {user?.name || "Seller"}
+              <Sparkles className="h-5 w-5 text-amber-300" />
+            </h1>
+            <p className="mt-1 text-sm text-emerald-100/80">
+              Monitor your listings, incoming buyer orders, and store revenue at a glance.
             </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
             <Link
               href="/dashboard/seller/listings/create"
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-400 transition"
             >
               <PlusCircle className="h-4 w-4" />
-              Post Your First Ad
+              Post New Ad
+            </Link>
+            <Link
+              href="/dashboard/seller/sales"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              My Sales ({orders.length})
             </Link>
           </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {listings.map((item) => {
-              const isSold = item.status === "sold";
-              const isBusy = actionId === item._id;
+        </div>
 
-              return (
+        {/* 4 KPI Stat Cards */}
+        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-emerald-200 text-[11px] font-bold uppercase tracking-wider">
+              <Package className="h-3.5 w-3.5" />
+              Total Listings
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">{listings.length}</p>
+            <p className="mt-1 text-[11px] text-emerald-100/75">
+              {activeListings} active · {pendingListings} pending · {soldListings} sold
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-sky-200 text-[11px] font-bold uppercase tracking-wider">
+              <ShoppingBag className="h-3.5 w-3.5" />
+              Orders Received
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">{orders.length}</p>
+            <p className="mt-1 text-[11px] text-emerald-100/75">
+              All incoming buyer orders
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-amber-200 text-[11px] font-bold uppercase tracking-wider">
+              <Truck className="h-3.5 w-3.5" />
+              Pending Ship
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">{pendingShipments}</p>
+            <p className="mt-1 text-[11px] text-emerald-100/75">
+              Ready to dispatch
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-teal-200 text-[11px] font-bold uppercase tracking-wider">
+              <Wallet className="h-3.5 w-3.5" />
+              Total Revenue
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">
+              ৳ {totalRevenue.toLocaleString("en-BD")}
+            </p>
+            <p className="mt-1 text-[11px] text-emerald-100/75 flex items-center gap-1">
+              <TrendingUp className="h-3 w-3" /> Excluding cancelled
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Two-Column Overview Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Recent Listings */}
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-foreground">
+                Recent Listings
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Latest products you posted
+              </p>
+            </div>
+            <Link
+              href="/dashboard/seller/listings"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline"
+            >
+              View All <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {listings.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border py-10 text-center">
+              <Package className="mx-auto h-8 w-8 text-muted-foreground opacity-40" />
+              <p className="mt-2 text-xs font-semibold text-foreground">
+                No listings posted yet
+              </p>
+              <Link
+                href="/dashboard/seller/listings/create"
+                className="mt-3 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+              >
+                <PlusCircle className="h-3.5 w-3.5" /> Create First Ad
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {listings.slice(0, 4).map((item) => (
                 <div
                   key={item._id}
-                  className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/30 transition"
+                  className="flex items-center gap-3 rounded-2xl border border-border/70 p-3 hover:border-emerald-500/40 transition"
                 >
-                  {/* Left: Thumbnail + Info */}
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-muted border border-border">
-                      {item.images?.[0] ? (
-                        <img
-                          src={item.images[0]}
-                          alt={item.title}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                          <Package className="h-6 w-6 opacity-40" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="truncate font-bold text-foreground">
-                          {item.title}
-                        </h3>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                            isSold
-                              ? "bg-muted text-muted-foreground"
-                              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                          }`}
-                        >
-                          {isSold ? "Sold" : "Active"}
-                        </span>
+                  <div className="h-12 w-14 shrink-0 overflow-hidden rounded-xl bg-muted border border-border">
+                    {item.images?.[0] ? (
+                      <img
+                        src={item.images[0]}
+                        alt={item.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <Package className="h-4 w-4 opacity-40" />
                       </div>
-
-                      <p className="mt-0.5 text-sm font-extrabold text-brand">
-                        ৳ {Number(item.price || 0).toLocaleString("en-BD")}
-                      </p>
-
-                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3" />
-                        {item.location} · {item.condition}
-                      </p>
-                    </div>
+                    )}
                   </div>
-
-                  {/* Right: Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Link
-                      href={`/listings/${item._id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-brand transition"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      View
-                    </Link>
-
-                    <Link
-                      href={`/dashboard/seller/listings/${item._id}/edit`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-brand hover:text-brand transition"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </Link>
-
-                    <button
-                      disabled={isBusy}
-                      onClick={() => handleToggleStatus(item)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:border-emerald-600 hover:text-emerald-600 disabled:opacity-50 transition"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {isSold ? "Mark Active" : "Mark Sold"}
-                    </button>
-
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        disabled={isBusy}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50 transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </AlertDialogTrigger>
-
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>
-                            Are you absolutely sure?
-                          </AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This will permanently delete{" "}
-                            <strong>{item.title}</strong>. This action cannot be
-                            undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDelete(item._id)}
-                            className="bg-destructive text-white hover:bg-destructive/90"
-                          >
-                            Yes, Delete
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-foreground">
+                      {item.title}
+                    </p>
+                    <p className="text-xs font-extrabold text-emerald-600">
+                      ৳ {Number(item.price || 0).toLocaleString("en-BD")}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-bold uppercase text-foreground">
+                      {item.status}
+                    </span>
+                    <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+                      <Eye className="h-3 w-3" /> {item.views ?? 0}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Incoming Orders */}
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-foreground">
+                Recent Orders Received
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Latest purchases from buyers
+              </p>
+            </div>
+            <Link
+              href="/dashboard/seller/sales"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline"
+            >
+              Manage Sales <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-        )}
+
+          {orders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border py-10 text-center">
+              <ShoppingBag className="mx-auto h-8 w-8 text-muted-foreground opacity-40" />
+              <p className="mt-2 text-xs font-semibold text-foreground">
+                No incoming orders yet
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {orders.slice(0, 4).map((order) => (
+                <div
+                  key={order._id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 p-3 hover:border-emerald-500/40 transition"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-foreground">
+                      {order.listingTitle}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Buyer:{" "}
+                      <span className="font-semibold text-foreground">
+                        {order.buyerName}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-extrabold text-emerald-600">
+                      ৳ {Number(order.price || 0).toLocaleString("en-BD")}
+                    </p>
+                    <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-foreground">
+                      {order.status === "delivered" ? (
+                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                      ) : order.status === "shipped" ? (
+                        <Truck className="h-3 w-3 text-sky-600" />
+                      ) : (
+                        <Clock className="h-3 w-3 text-amber-600" />
+                      )}
+                      {order.status}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

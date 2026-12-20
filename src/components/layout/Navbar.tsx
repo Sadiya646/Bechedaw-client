@@ -18,6 +18,9 @@ import {
   LogOut,
   ChevronDown,
   PlusCircle,
+  BarChart3,
+  FolderKanban,
+  MessageSquare,
 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
 
@@ -266,13 +269,13 @@ export default function Navbar() {
               </div>
             ) : (
               <>
-                {/* Profile Dropdown (Shows Profile Image + Name instead of "Account") */}
+                {/* Profile Dropdown (Fancy Design) */}
                 <div className="relative">
                   <button
                     onClick={() => setAccountOpen((prev) => !prev)}
-                    className="flex items-center gap-2 rounded-full border border-border bg-card pl-1 pr-3 py-1 shadow-sm hover:border-brand transition cursor-pointer"
+                    className="flex items-center gap-2 rounded-full border border-border bg-card pl-1 pr-3 py-1 shadow-sm hover:border-emerald-500 transition cursor-pointer"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-600/15 text-xs font-extrabold text-emerald-700 border border-emerald-500/20">
                       {displayImage ? (
                         <img
                           src={displayImage}
@@ -295,104 +298,177 @@ export default function Navbar() {
                         className="fixed inset-0 z-10"
                         onClick={() => setAccountOpen(false)}
                       />
-                      <div className="absolute right-0 mt-2 w-56 z-20 rounded-xl border border-border bg-card p-1.5 shadow-lg">
-                        <div className="flex items-center gap-2.5 border-b border-border px-3 py-2 mb-1">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
-                            {displayImage ? (
-                              <img
-                                src={displayImage}
-                                alt={displayName}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              getInitials(displayName)
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">
-                              {displayName}
-                            </p>
-                            <p className="text-xs text-muted-foreground capitalize">
-                              {userRole} Account
-                            </p>
+                      <div className="absolute right-0 mt-2.5 w-64 z-20 overflow-hidden rounded-2xl border border-border bg-card shadow-xl ring-1 ring-black/5">
+                        {/* Fancy Header Card */}
+                        <div className="bg-gradient-to-br from-emerald-600/10 via-teal-500/5 to-transparent border-b border-border px-4 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-600 text-sm font-extrabold text-white shadow-sm ring-2 ring-white">
+                              {displayImage ? (
+                                <img
+                                  src={displayImage}
+                                  alt={displayName}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                getInitials(displayName)
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-display text-sm font-extrabold text-foreground">
+                                {displayName}
+                              </p>
+                              <div className="mt-0.5 flex items-center gap-1.5">
+                                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                  {userRole} Account
+                                </span>
+                              </div>
+                            </div>
                           </div>
                         </div>
 
-                        <Link
-                          href={getDashboardHref(userRole)}
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <LayoutDashboard className="h-4 w-4" />
-                          {isAdmin ? "Admin Dashboard" : "Dashboard"}
-                        </Link>
-
-                        {isSeller && (
-                          <>
-                            <Link
-                              href="/dashboard/seller/listings/create"
-                              onClick={() => setAccountOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-brand font-semibold hover:bg-accent"
-                            >
-                              <PlusCircle className="h-4 w-4" />
-                              Post New Ad
-                            </Link>
-
-                            <Link
-                              href="/dashboard/seller"
-                              onClick={() => setAccountOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                            >
-                              <Package className="h-4 w-4" />
-                              My Listings
-                            </Link>
-                          </>
-                        )}
-
-                        {isBuyer && (
-                          <>
-                            <Link
-                              href="/dashboard/orders"
-                              onClick={() => setAccountOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                            >
-                              <ShoppingBag className="h-4 w-4" />
-                              My Orders
-                            </Link>
-
-                            <Link
-                              href="/wishlist"
-                              onClick={() => setAccountOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                            >
-                              <Heart className="h-4 w-4" />
-                              Wishlist
-                            </Link>
-                          </>
-                        )}
-
-                        <Link
-                          href={
-                            isAdmin
-                              ? "/dashboard/admin/profile"
+                        {/* Menu Links */}
+                        <div className="p-2 space-y-0.5">
+                          <Link
+                            href={getDashboardHref(userRole)}
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                          >
+                            <LayoutDashboard className="h-4 w-4 text-emerald-600" />
+                            {isAdmin
+                              ? "Admin Dashboard"
                               : isSeller
-                              ? "/dashboard/seller/profile"
-                              : "/dashboard/orders/profile"
-                          }
-                          onClick={() => setAccountOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <Settings className="h-4 w-4" />
-                          Profile Settings
-                        </Link>
+                              ? "Seller Dashboard"
+                              : "Dashboard"}
+                          </Link>
 
-                        <button
-                          onClick={handleLogout}
-                          className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
-                        >
-                          <LogOut className="h-4 w-4" />
-                          Logout
-                        </button>
+                          {/* Admin Quick Links */}
+                          {isAdmin && (
+                            <>
+                              <Link
+                                href="/dashboard/admin/analytics"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <BarChart3 className="h-4 w-4 text-emerald-600" />
+                                Analytics & Charts
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/transactions"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <CreditCard className="h-4 w-4 text-emerald-600" />
+                                Transactions
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/listings"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <Package className="h-4 w-4 text-emerald-600" />
+                                Manage Listings
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/categories"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <FolderKanban className="h-4 w-4 text-emerald-600" />
+                                Manage Categories
+                              </Link>
+                            </>
+                          )}
+
+                          {/* Seller Links */}
+                          {isSeller && (
+                            <>
+                              <Link
+                                href="/dashboard/seller/listings/create"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl bg-emerald-600/10 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-600 hover:text-white transition"
+                              >
+                                <PlusCircle className="h-4 w-4" />
+                                Post New Ad
+                              </Link>
+
+                              <Link
+                                href="/dashboard/seller/listings"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <Package className="h-4 w-4 text-emerald-600" />
+                                My Listings
+                              </Link>
+
+                              <Link
+                                href="/dashboard/seller/sales"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <ShoppingBag className="h-4 w-4 text-emerald-600" />
+                                My Sales
+                              </Link>
+                            </>
+                          )}
+
+                          {/* Buyer Links */}
+                          {isBuyer && (
+                            <>
+                              <Link
+                                href="/dashboard/orders"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <ShoppingBag className="h-4 w-4 text-emerald-600" />
+                                My Orders
+                              </Link>
+
+                              <Link
+                                href="/dashboard/user/reviews"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <MessageSquare className="h-4 w-4 text-emerald-600" />
+                                My Reviews
+                              </Link>
+
+                              <Link
+                                href="/wishlist"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <Heart className="h-4 w-4 text-emerald-600" />
+                                Wishlist
+                              </Link>
+                            </>
+                          )}
+
+                          <Link
+                            href={
+                              isAdmin
+                                ? "/dashboard/admin/profile"
+                                : isSeller
+                                ? "/dashboard/seller/profile"
+                                : "/dashboard/orders/profile"
+                            }
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                          >
+                            <Settings className="h-4 w-4 text-emerald-600" />
+                            Profile Settings
+                          </Link>
+                        </div>
+
+                        {/* Footer Logout */}
+                        <div className="border-t border-border bg-muted/30 p-2">
+                          <button
+                            onClick={handleLogout}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                          >
+                            <LogOut className="h-4 w-4" />
+                            Logout
+                          </button>
+                        </div>
                       </div>
                     </>
                   )}
@@ -570,7 +646,7 @@ export default function Navbar() {
             {user ? (
               <div className="flex flex-col space-y-1">
                 <div className="flex items-center gap-2.5 px-3 py-2 mb-1">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/10 text-xs font-extrabold text-brand border border-border">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-600 text-xs font-extrabold text-white">
                     {displayImage ? (
                       <img
                         src={displayImage}
@@ -596,17 +672,70 @@ export default function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                 >
-                  {isAdmin ? "Admin Dashboard" : `Dashboard (${userRole})`}
+                  {isAdmin
+                    ? "Admin Dashboard"
+                    : isSeller
+                    ? "Seller Dashboard"
+                    : `Dashboard (${userRole})`}
                 </Link>
 
+                {isAdmin && (
+                  <>
+                    <Link
+                      href="/dashboard/admin/analytics"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      Analytics & Charts
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/transactions"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      Transactions
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/listings"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      Manage Listings
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/categories"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      Manage Categories
+                    </Link>
+                  </>
+                )}
+
                 {isSeller && (
-                  <Link
-                    href="/dashboard/seller/listings/create"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-accent"
-                  >
-                    Post New Ad
-                  </Link>
+                  <>
+                    <Link
+                      href="/dashboard/seller/listings/create"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      Post New Ad
+                    </Link>
+                    <Link
+                      href="/dashboard/seller/listings"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      My Listings
+                    </Link>
+                    <Link
+                      href="/dashboard/seller/sales"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      My Sales
+                    </Link>
+                  </>
                 )}
 
                 {isBuyer && (
@@ -631,6 +760,13 @@ export default function Navbar() {
                       className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
                     >
                       My Orders
+                    </Link>
+                    <Link
+                      href="/dashboard/user/reviews"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                    >
+                      My Reviews
                     </Link>
                   </>
                 )}

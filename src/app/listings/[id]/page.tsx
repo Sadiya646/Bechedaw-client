@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   Loader2,
   Pencil,
+  CreditCard,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { mockReviews } from "@/lib/mock-data";
@@ -53,6 +55,12 @@ export default function ListingDetailsPage() {
   const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [wishlisted, setWishlisted] = useState(false);
+
+  // SSLCommerz Quick Checkout Modal State
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [buyerPhone, setBuyerPhone] = useState("");
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
@@ -151,6 +159,7 @@ export default function ListingDetailsPage() {
   const isOwner = Boolean(
     session?.user?.id && listing.sellerId === session.user.id
   );
+  const isSold = listing.status === "sold";
 
   const handleToggleWishlist = async () => {
     if (!session?.user) {
@@ -193,6 +202,67 @@ export default function ListingDetailsPage() {
     }
     toast.success("Proceeding to checkout...");
     router.push(`/checkout?listingId=${listing._id}`);
+  };
+
+  const openSSLModal = () => {
+    if (isSellerAccount) {
+      toast.error("Seller accounts are not allowed to buy items.");
+      return;
+    }
+    if (!session?.user) {
+      toast.error("Please login first to pay online.");
+      router.push("/login");
+      return;
+    }
+    setShowPayModal(true);
+  };
+
+  const handleSSLCommerzPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session?.user) {
+      toast.error("Please login first to place an order.");
+      return;
+    }
+    if (!buyerPhone.trim() || !shippingAddress.trim()) {
+      toast.error("Please enter your phone number and shipping address.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/api/payments/sslcommerz/init`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          listingId: listing._id,
+          listingTitle: listing.title,
+          listingImage: listing.images?.[0] || "",
+          price: listing.price,
+          sellerId: listing.sellerId,
+          sellerName: listing.sellerName || "Seller",
+          buyerId: session.user.id,
+          buyerName: session.user.name || "Buyer",
+          buyerEmail: session.user.email || "",
+          buyerPhone: buyerPhone.trim(),
+          shippingAddress: shippingAddress.trim(),
+          buyerRole: userRole,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || "Failed to initiate payment.");
+      }
+
+      // Redirect to SSLCommerz Sandbox Gateway (bKash/Nagad/Cards)
+      window.location.href = data.url;
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Payment initialization failed."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -243,6 +313,11 @@ export default function ListingDetailsPage() {
               {listing.isFeatured && (
                 <span className="absolute left-4 top-4 rounded-full bg-brand-amber px-3 py-1 text-xs font-bold text-white shadow">
                   Featured
+                </span>
+              )}
+              {isSold && (
+                <span className="absolute right-4 top-4 rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white shadow">
+                  SOLD
                 </span>
               )}
             </div>
@@ -376,19 +451,35 @@ export default function ListingDetailsPage() {
                     </Link>
                   )}
                 </div>
-              ) : (
+              ) : isSold ? (
                 <button
-                  onClick={handleBuyNow}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-bold text-white shadow-md transition hover:bg-brand-dark"
+                  disabled
+                  className="mt-6 flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-muted py-3 text-sm font-bold text-muted-foreground"
                 >
-                  <ShoppingBag className="h-4 w-4" />
-                  Buy Now Securely
+                  Sold Out
                 </button>
+              ) : (
+                <div className="mt-6 space-y-2.5">
+                  <button
+                    onClick={openSSLModal}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    Pay Online (bKash / Nagad / Card)
+                  </button>
+                  <button
+                    onClick={handleBuyNow}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand bg-brand/5 py-2.5 text-sm font-bold text-brand transition hover:bg-brand hover:text-white"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    Buy Now (Cash on Delivery)
+                  </button>
+                </div>
               )}
 
               <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Protected by Stripe & SSLCommerz
+                Protected by SSLCommerz Secure Checkout
               </p>
             </div>
 
@@ -419,6 +510,86 @@ export default function ListingDetailsPage() {
           </div>
         </div>
       </div>
+
+      {/* SSLCommerz Payment Modal */}
+      {showPayModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div>
+                <h2 className="font-display text-lg font-extrabold text-foreground">
+                  SSLCommerz Online Payment
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Pay securely via bKash, Nagad, Rocket, or Card
+                </p>
+              </div>
+              <button
+                onClick={() => setShowPayModal(false)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSSLCommerzPayment} className="mt-5 space-y-4">
+              <div className="rounded-xl bg-muted/40 p-3 text-xs">
+                <p className="font-bold text-foreground">{listing.title}</p>
+                <p className="mt-1 text-sm font-extrabold text-brand">
+                  ৳ {Number(listing.price || 0).toLocaleString("en-BD")}
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Phone Number
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={buyerPhone}
+                  onChange={(e) => setBuyerPhone(e.target.value)}
+                  placeholder="017XXXXXXXX"
+                  className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm focus:border-brand focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                  Shipping Address
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  placeholder="House, Road, Area, City..."
+                  className="w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm focus:border-brand focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Redirecting to SSLCommerz...
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="h-4 w-4" />
+                    Proceed to Pay ৳{" "}
+                    {Number(listing.price || 0).toLocaleString("en-BD")}
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Related Listings */}
       {relatedListings.length > 0 && (

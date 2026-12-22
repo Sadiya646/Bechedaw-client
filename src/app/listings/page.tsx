@@ -9,7 +9,6 @@ import {
   PackageOpen,
   Loader2,
   MapPin,
-  Sparkles,
   Tag,
   ChevronLeft,
   ChevronRight,
@@ -183,7 +182,7 @@ function BrowseListingsContent() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand">
-                <Sparkles className="h-3 w-3" />
+                
                 Verified Community Deals
               </span>
               <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">

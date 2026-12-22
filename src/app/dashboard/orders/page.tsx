@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import {
   Package,
   Loader2,
@@ -16,7 +16,6 @@ import {
   XCircle,
   Wallet,
   CreditCard,
-  Sparkles,
 } from "lucide-react";
 
 interface OrderItem {
@@ -99,9 +98,19 @@ export default function MyOrdersPage() {
 
     const fetchOrders = async () => {
       try {
+        const { data: tokenData } = await authClient.token();
+        const token = tokenData?.token;
+
         const res = await fetch(
           `${API_URL}/api/orders/buyer/${session.user.id}`,
-          { cache: "no-store" }
+          {
+            cache: "no-store",
+            credentials: "include",
+            headers: {
+              "x-user-id": session.user.id,
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          }
         );
         if (!res.ok) throw new Error("Failed");
         const data: OrderItem[] = await res.json();
@@ -183,7 +192,7 @@ export default function MyOrdersPage() {
             </Link>
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
               My Orders
-              <Sparkles className="h-5 w-5 text-amber-300" />
+              
             </h1>
             <p className="mt-1 text-sm text-emerald-100/80">
               Track your purchases, verify payment status, and manage deliveries.
@@ -275,7 +284,7 @@ export default function MyOrdersPage() {
               : `No ${activeTab} orders found`}
           </h3>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Browse verified pre-owned products on Bechedaw and place your first
+            Browse verified pre-owned products on LoopMart and place your first
             order securely with SSLCommerz.
           </p>
           <Link

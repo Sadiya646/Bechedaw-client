@@ -14,7 +14,6 @@ import {
   Phone,
   Save,
   ShieldCheck,
-  Sparkles,
   Store,
   Upload,
   User,
@@ -261,7 +260,7 @@ export default function SellerProfilePage() {
               </Link>
               <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
                 {form.shopName || form.name || "Seller Profile"}
-                <Sparkles className="h-5 w-5 text-amber-300" />
+                
               </h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100">

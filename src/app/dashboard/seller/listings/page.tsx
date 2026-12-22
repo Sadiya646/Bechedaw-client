@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -13,7 +13,6 @@ import {
   Pencil,
   PlusCircle,
   Search,
-  Sparkles,
   Trash2,
   ExternalLink,
 } from "lucide-react";
@@ -56,6 +55,15 @@ export default function SellerListingsPage() {
 
   const sellerId = session?.user?.id;
 
+  const getAuthHeaders = async (): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(sellerId ? { "x-user-id": sellerId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   useEffect(() => {
     if (!sellerId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -63,28 +71,47 @@ export default function SellerListingsPage() {
       return;
     }
 
-    fetch(`${API_URL}/api/seller/listings/${sellerId}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setListings(Array.isArray(data) ? data : []))
-      .catch(() => {
+    const loadListings = async () => {
+      try {
+        const headers = await getAuthHeaders();
+        const res = await fetch(`${API_URL}/api/seller/listings/${sellerId}`, {
+          cache: "no-store",
+          credentials: "include",
+          headers,
+        });
+        if (!res.ok) throw new Error("Failed to load listings");
+        const data = await res.json();
+        setListings(Array.isArray(data) ? data : []);
+      } catch {
         toast.error("Failed to load your listings.");
         setListings([]);
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadListings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sellerId, isPending]);
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this listing?")) return;
     setBusyId(id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/listings/${id}`, {
         method: "DELETE",
+        credentials: "include",
+        headers,
       });
-      if (!res.ok) throw new Error("Delete failed");
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || "Delete failed");
+      }
       setListings((prev) => prev.filter((item) => item._id !== id));
       toast.success("Listing deleted successfully.");
-    } catch {
-      toast.error("Could not delete listing.");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Could not delete listing.");
     } finally {
       setBusyId(null);
     }
@@ -129,7 +156,7 @@ export default function SellerListingsPage() {
             </Link>
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
               My Listings ({listings.length})
-              <Sparkles className="h-5 w-5 text-amber-300" />
+              
             </h1>
             <p className="mt-1 text-sm text-emerald-100/80">
               Manage your posted products, track views, and update inventory status.
@@ -188,7 +215,7 @@ export default function SellerListingsPage() {
               : "No matching listings found"}
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create your first product ad to start selling on Bechedaw.
+            Create your first product ad to start selling on LoopMart.
           </p>
           <Link
             href="/dashboard/seller/listings/create"

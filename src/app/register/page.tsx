@@ -32,38 +32,45 @@ function RegisterForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (password.length < 6) {
       toast.error("Password must be at least 6 characters.");
       return;
     }
 
-    setLoading(true);
-    try {
-    const{error}=await signUp.email({
-      name: name.trim(),
-      email: email.trim(),
-      password,
-      role,
-      location,
-      sellerStatus: ""
-    })
-
-    if(error){
-      toast.error(error.message || "Could not create account.")
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+      toast.error(
+        "Password must include at least one uppercase and one lowercase letter."
+      );
       return;
     }
 
-toast.success(
-  role==="seller"
-  ?"Account created! Complete your seller verification next."
-  :"Account created successfully!"
-)
-router.push(role==="seller"?"/become-seller":"/");
-router.refresh();
+    setLoading(true);
+    try {
+      const { error } = await signUp.email({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        role,
+        location,
+        sellerStatus: role === "seller" ? "pending" : "",
+      } as Parameters<typeof signUp.email>[0]);
 
-    }catch{
+      if (error) {
+        toast.error(error.message || "Could not create account.");
+        return;
+      }
+
+      toast.success(
+        role === "seller"
+          ? "Account created! Complete your seller verification next."
+          : "Account created successfully!"
+      );
+      router.push(role === "seller" ? "/become-seller" : "/");
+      router.refresh();
+    } catch {
       toast.error("Could not create account. Please try again.");
-    }finally{
+    } finally {
       setLoading(false);
     }
   };
@@ -74,18 +81,57 @@ router.refresh();
         {/* Header */}
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white font-extrabold text-xl">
-              B
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#064e3b] via-[#047857] to-[#059669] shadow-md shadow-emerald-950/20">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 32 32"
+                fill="none"
+                className="h-6 w-6"
+              >
+                <path
+                  d="M8 14C8 9.58 11.58 6 16 6C19.2 6 21.96 7.88 23.24 10.6"
+                  stroke="#ccff00"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M23.8 7.5L23.5 11.2L19.8 10.6"
+                  stroke="#ccff00"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M24 18C24 22.42 20.42 26 16 26C12.8 26 10.04 24.12 8.76 21.4"
+                  stroke="#ffffff"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M8.2 24.5L8.5 20.8L12.2 21.4"
+                  stroke="#ffffff"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M14 11.5V19.5H19.5"
+                  stroke="#ffffff"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </div>
             <span className="font-display text-2xl font-extrabold tracking-tight text-foreground">
-              Beche<span className="text-brand">daw</span>
+              Loop<span className="text-emerald-600">Mart</span>
             </span>
           </Link>
           <h1 className="font-display text-2xl font-extrabold text-foreground">
             Create Your Account
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Join Bechedaw.com to buy and sell safely across Bangladesh
+            Join LoopMart.com to buy and sell safely across Bangladesh
           </p>
         </div>
 
@@ -193,7 +239,7 @@ router.refresh();
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="Min 6 chars (upper & lowercase)"
                 className="w-full rounded-lg border border-input bg-background py-2.5 pl-9 pr-10 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
               />
               <button

@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Sparkles,
   Zap,
 } from "lucide-react";
 
@@ -52,7 +51,7 @@ const slides: Slide[] = [
     title: "Find Exact Deals,",
     highlight: "In Seconds.",
     description:
-      "Tell Bechedaw AI what you need and your budget—get matched with live, available listings across Bangladesh.",
+      "Tell LoopMart AI what you need and your budget—get matched with live, available listings across Bangladesh.",
     primaryCta: { label: "Explore Listings", href: "/listings" },
     secondaryCta: { label: "Become a Seller", href: "/become-seller" },
     image: "/images/banner3.jpeg",
@@ -113,9 +112,8 @@ export default function HeroBanner() {
               transition={{ duration: 0.35, ease: "easeOut" }}
               className="max-w-xl text-slate-900"
             >
-              {/* Pill Badge */}
+              {/* Pill Badge (Star/Sparkles Removed) */}
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-3.5 py-1.5 text-xs font-semibold text-brand backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5" />
                 <span>{slide.badge}</span>
               </div>
 

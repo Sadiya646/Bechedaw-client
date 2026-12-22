@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { authClient, useSession } from "@/lib/auth-client";
 import { Loader2, MessageSquareWarning, Star, Trash2 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -18,17 +19,33 @@ interface ReviewItem {
 }
 
 export default function AdminReviewsPage() {
+  const { data: session, isPending } = useSession();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  const userId = session?.user?.id;
+
+  const getAuthHeaders = async (): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(userId ? { "x-user-id": userId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   const fetchReviews = async () => {
+    if (!userId) return;
     setLoading(true);
     setError("");
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/admin/reviews`, {
         cache: "no-store",
+        credentials: "include",
+        headers,
       });
       if (!res.ok) throw new Error("Failed to load reviews.");
       const data = await res.json();
@@ -41,15 +58,27 @@ export default function AdminReviewsPage() {
   };
 
   useEffect(() => {
+    if (isPending) return;
+    if (!userId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError("Admin login required to view reviews.");
+      setLoading(false);
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchReviews();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, isPending]);
 
   const handleDelete = async (id: string) => {
+    if (!userId) return;
     setDeletingId(id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/admin/reviews/${id}`, {
         method: "DELETE",
+        credentials: "include",
+        headers,
       });
       if (!res.ok) throw new Error("Delete failed");
       setReviews((prev) => prev.filter((r) => r._id !== id));
@@ -71,7 +100,7 @@ export default function AdminReviewsPage() {
         </p>
       </div>
 
-      {loading ? (
+      {isPending || loading ? (
         <div className="flex min-h-[40vh] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-brand" />
         </div>

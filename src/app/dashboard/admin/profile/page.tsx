@@ -16,7 +16,6 @@ import {
   Phone,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   User as UserIcon,
@@ -224,7 +223,7 @@ export default function AdminProfilePage() {
           </Link>
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
-            <Sparkles className="h-3.5 w-3.5" />
+            
             Admin Account Control
           </span>
         </div>

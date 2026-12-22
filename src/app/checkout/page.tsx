@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -94,9 +94,43 @@ function CheckoutContent() {
 
     setSubmitting(true);
     try {
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
+
+      const authHeaders: HeadersInit = {
+        "Content-Type": "application/json",
+        "x-user-id": session.user.id,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+
+      // Online payment via SSLCommerz
+      if (paymentMethod === "SSLCommerz (Online)") {
+        const res = await fetch(`${API_URL}/api/payments/sslcommerz/init`, {
+          method: "POST",
+          headers: authHeaders,
+          credentials: "include",
+          body: JSON.stringify({
+            listingId: listing._id,
+            buyerPhone: phone.trim(),
+            shippingAddress: address.trim(),
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) {
+          toast.error(data.error || "Failed to initiate SSLCommerz payment.");
+          return;
+        }
+
+        window.location.href = data.url;
+        return;
+      }
+
+      // Cash on Delivery
       const res = await fetch(`${API_URL}/api/orders`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders,
+        credentials: "include",
         body: JSON.stringify({
           listingId: listing._id,
           listingTitle: listing.title,
@@ -143,7 +177,7 @@ function CheckoutContent() {
           Seller accounts cannot place orders
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Please switch to a Buyer account to purchase items on Bechedaw.
+          Please switch to a Buyer account to purchase items on LoopMart.
         </p>
         <Link
           href="/listings"
@@ -265,7 +299,9 @@ function CheckoutContent() {
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Placing Order...
+                {paymentMethod === "SSLCommerz (Online)"
+                  ? "Redirecting to Payment..."
+                  : "Placing Order..."}
               </>
             ) : (
               <>

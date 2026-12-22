@@ -11,7 +11,6 @@ import {
   MapPin,
   Tag,
   Image as ImageIcon,
-  Sparkles,
   CheckCircle2,
   ShieldCheck,
   Eye,
@@ -45,7 +44,7 @@ export default function CreateListingPage() {
     mockCategories[0]?.slug || mockCategories[0]?._id || "electronics"
   );
   const [condition, setCondition] = useState("Used - Like New");
-  const [location, setLocation] = useState("Dhanmondi, Dhaka");
+  const [location, setLocation] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
@@ -54,6 +53,17 @@ export default function CreateListingPage() {
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isSeller = userRole === "seller" || userRole === "admin";
+
+  // Helper: Reset all form fields to empty/default
+  const resetForm = (cats: CategoryOption[] = categories) => {
+    setTitle("");
+    setPrice("");
+    setCategory(cats[0]?.slug || cats[0]?._id || "electronics");
+    setCondition("Used - Like New");
+    setLocation("");
+    setImageUrl("");
+    setDescription("");
+  };
 
   // Fetch live categories from MongoDB backend
   useEffect(() => {
@@ -110,6 +120,7 @@ export default function CreateListingPage() {
       toast.error("Failed to upload image. Try again or paste a direct URL.");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
@@ -160,6 +171,7 @@ export default function CreateListingPage() {
       }
 
       toast.success("Ad published successfully!");
+      resetForm(); // <-- Clear all fields before redirecting
       router.push("/listings");
       router.refresh();
     } catch {
@@ -200,7 +212,7 @@ export default function CreateListingPage() {
           Seller Access Only
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Only approved sellers can post listings on Bechedaw.
+          Only approved sellers can post listings on LoopMart.
         </p>
         <Link
           href="/become-seller"
@@ -228,7 +240,7 @@ export default function CreateListingPage() {
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
               Post a New Ad
               <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand">
-                <Sparkles className="h-3 w-3" /> Free Listing
+                 Free Listing
               </span>
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">

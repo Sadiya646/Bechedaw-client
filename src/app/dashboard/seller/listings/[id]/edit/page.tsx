@@ -179,7 +179,7 @@ export default function EditListingPage() {
           Seller Access Only
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Only approved sellers can edit listings on Bechedaw.
+          Only approved sellers can edit listings on LoopMart.
         </p>
         <Link
           href="/become-seller"

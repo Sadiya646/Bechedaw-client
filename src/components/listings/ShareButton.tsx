@@ -21,8 +21,8 @@ export default function ShareButton({ title, price, listingId }: ShareButtonProp
   };
 
   const shareText = price
-    ? `${title} — ৳${Number(price).toLocaleString("en-BD")} on Bechedaw!`
-    : `${title} on Bechedaw!`;
+    ? `${title} — ৳${Number(price).toLocaleString("en-BD")} on LoopMart!`
+    : `${title} on LoopMart!`;
 
   const handleCopy = async () => {
     try {

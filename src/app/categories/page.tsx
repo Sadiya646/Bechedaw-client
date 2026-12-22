@@ -63,7 +63,7 @@ export default function AllCategoriesPage() {
               All Categories
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Browse all {categories.length} categories on Bechedaw
+              Browse all {categories.length} categories on LoopMart
             </p>
           </div>
 

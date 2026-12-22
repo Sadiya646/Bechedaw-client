@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -46,26 +46,50 @@ export default function OrderDetailsPage() {
 
   useEffect(() => {
     if (!session?.user?.id || !id) return;
-    fetch(`${API_URL}/api/orders/buyer/${session.user.id}`, {
-      cache: "no-store",
-    })
-      .then((r) => r.json())
-      .then((data) => {
+
+    const loadOrder = async () => {
+      try {
+        const { data: tokenData } = await authClient.token();
+        const token = tokenData?.token;
+
+        const res = await fetch(
+          `${API_URL}/api/orders/buyer/${session.user.id}`,
+          {
+            cache: "no-store",
+            credentials: "include",
+            headers: {
+              "x-user-id": session.user.id,
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          }
+        );
+
+        const data = await res.json();
         const list: OrderDetail[] = Array.isArray(data) ? data : [];
         setOrder(list.find((o) => String(o._id) === String(id)) || null);
-      })
-      .finally(() => setLoading(false));
+      } catch {
+        setOrder(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadOrder();
   }, [session?.user?.id, id]);
 
   const handleMarkDelivered = async () => {
     if (!session?.user?.id || !order) return;
     setUpdating(true);
     try {
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
+
       const res = await fetch(`${API_URL}/api/orders/${order._id}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           "x-user-id": session.user.id,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         credentials: "include",
         body: JSON.stringify({ status: "delivered" }),
@@ -93,7 +117,7 @@ export default function OrderDetailsPage() {
       <div className="container-page py-20 text-center">
         <p className="text-sm font-semibold text-foreground">Order not found.</p>
         <Link
-          href="/orders"
+          href="/dashboard/orders"
           className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -108,7 +132,7 @@ export default function OrderDetailsPage() {
   return (
     <div className="container-page max-w-4xl py-8 space-y-6">
       <Link
-        href="/orders"
+        href="/dashboard/orders"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-brand transition"
       >
         <ArrowLeft className="h-3.5 w-3.5" />

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -33,6 +33,18 @@ export default function AdminListingsPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const userId = session?.user?.id;
+
+  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      ...(userId ? { "x-user-id": userId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   const loadListings = async () => {
     setLoading(true);
     try {
@@ -58,15 +70,13 @@ export default function AdminListingsPage() {
     id: string,
     payload: { status?: string; isFeatured?: boolean }
   ) => {
-    if (!session?.user?.id) return;
+    if (!userId) return;
     setBusyId(id);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/admin/listings/${id}/status`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-user-id": session.user.id,
-        },
+        headers,
         credentials: "include",
         body: JSON.stringify(payload),
       });
@@ -83,10 +93,14 @@ export default function AdminListingsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!userId) return;
     setBusyId(id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/listings/${id}`, {
         method: "DELETE",
+        credentials: "include",
+        headers,
       });
       if (!res.ok) throw new Error("Failed");
       setListings((prev) => prev.filter((l) => l._id !== id));

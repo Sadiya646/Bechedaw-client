@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import {
   ArrowLeft,
   Heart,
@@ -20,10 +20,10 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { mockReviews } from "@/lib/mock-data";
 import { Listing } from "@/lib/types";
 import ListingCard from "@/components/listings/ListingCard";
 import ShareButton from "@/components/listings/ShareButton";
+import SellerReviewsSection from "@/components/SellerReviewsSection";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -66,10 +66,22 @@ export default function ListingDetailsPage() {
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isSellerAccount = userRole === "seller";
 
+  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      ...(session?.user?.id ? { "x-user-id": session.user.id } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   // Check if item is already in user's wishlist
   useEffect(() => {
     if (!session?.user?.id || !id) return;
-    fetch(`${API_URL}/api/wishlist/${session.user.id}/${id}`)
+    fetch(`${API_URL}/api/wishlist/${session.user.id}/${id}`, {
+      credentials: "include",
+    })
       .then((r) => r.json())
       .then((d: { saved?: boolean }) => setWishlisted(!!d.saved))
       .catch(() => {});
@@ -121,10 +133,6 @@ export default function ListingDetailsPage() {
     fetchListing();
   }, [id]);
 
-  const reviews = listing
-    ? mockReviews.filter((rev) => rev.sellerId === listing.sellerId)
-    : [];
-
   if (loading) {
     return (
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center py-24">
@@ -168,9 +176,11 @@ export default function ListingDetailsPage() {
       return;
     }
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/wishlist/toggle`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({
           userId: session.user.id,
           listingId: listing._id,
@@ -230,9 +240,11 @@ export default function ListingDetailsPage() {
 
     setSubmitting(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/payments/sslcommerz/init`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({
           listingId: listing._id,
           listingTitle: listing.title,
@@ -249,7 +261,7 @@ export default function ListingDetailsPage() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {
         throw new Error(data.error || "Failed to initiate payment.");
       }
@@ -354,39 +366,10 @@ export default function ListingDetailsPage() {
             </div>
           </div>
 
-          {/* Seller Reviews */}
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <h2 className="font-display text-lg font-bold text-foreground">
-              Seller Reviews ({reviews.length})
-            </h2>
-            {reviews.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                No reviews yet for this seller.
-              </p>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {reviews.map((rev) => (
-                  <div
-                    key={rev._id}
-                    className="rounded-xl border border-border bg-background p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-foreground">
-                        {rev.reviewerName || "Verified Buyer"}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs font-semibold text-amber-600">
-                        <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                        {rev.rating}.0
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-sm text-muted-foreground">
-                      {rev.comment}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Live Authentic Seller Reviews (from MongoDB) */}
+          {listing.sellerId && (
+            <SellerReviewsSection sellerId={listing.sellerId} />
+          )}
         </div>
 
         {/* Right: Price, Buy Now & Seller Trust Card */}

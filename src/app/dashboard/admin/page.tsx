@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   Ban,
@@ -81,7 +81,7 @@ interface AdminOrder {
   sellerName?: string;
   shippingAddress?: string;
   paymentMethod?: string;
-  status: "pending" | "confirmed" | "delivered" | "cancelled";
+  status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
   createdAt?: string;
 }
 
@@ -121,21 +121,48 @@ export default function AdminDashboardPage() {
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isAdmin = userRole === "admin";
+  const userId = session?.user?.id;
+
+  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      ...(userId ? { "x-user-id": userId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
 
   const loadAllData = async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
     try {
+      const headers = await getAuthHeaders();
+
       const [statsRes, appsRes, usersRes, listingsRes, ordersRes] =
         await Promise.all([
-          fetch(`${API_URL}/api/admin/stats`, { cache: "no-store" }),
+          fetch(`${API_URL}/api/admin/stats`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
           fetch(`${API_URL}/api/admin/seller-applications`, {
             cache: "no-store",
+            credentials: "include",
+            headers,
           }),
-          fetch(`${API_URL}/api/admin/users`, { cache: "no-store" }),
+          fetch(`${API_URL}/api/admin/users`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
           fetch(`${API_URL}/api/listings`, { cache: "no-store" }),
-          fetch(`${API_URL}/api/admin/orders`, { cache: "no-store" }),
+          fetch(`${API_URL}/api/admin/orders`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
         ]);
 
       if (statsRes.ok) {
@@ -197,6 +224,7 @@ export default function AdminDashboardPage() {
       return;
     }
     loadAllData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user, isPending, isAdmin]);
 
   const filteredApplications = useMemo(() => {
@@ -252,11 +280,13 @@ export default function AdminDashboardPage() {
   ) => {
     setBusyId(appId);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(
         `${API_URL}/api/admin/seller-applications/${appId}`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          headers,
           body: JSON.stringify({ status, userRole }),
         }
       );
@@ -283,9 +313,11 @@ export default function AdminDashboardPage() {
   const handleRoleChange = async (userId: string, newRole: string) => {
     setBusyId(userId);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/admin/users/${userId}/role`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({ role: newRole, adminRole: userRole }),
       });
 
@@ -310,9 +342,11 @@ export default function AdminDashboardPage() {
   const handleToggleBlock = async (userId: string, currentBlocked: boolean) => {
     setBusyId(userId);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/admin/users/${userId}/block`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({
           isBlocked: !currentBlocked,
           adminRole: userRole,
@@ -343,8 +377,11 @@ export default function AdminDashboardPage() {
   const handleDeleteListing = async (id: string) => {
     setBusyId(id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/listings/${id}`, {
         method: "DELETE",
+        credentials: "include",
+        headers,
       });
       if (!res.ok) throw new Error("Failed");
       setListings((prev) => prev.filter((l) => l._id !== id));
@@ -362,13 +399,15 @@ export default function AdminDashboardPage() {
 
   const handleOrderStatus = async (
     orderId: string,
-    newStatus: "pending" | "confirmed" | "delivered" | "cancelled"
+    newStatus: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled"
   ) => {
     setBusyId(orderId);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/admin/orders/${orderId}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({ status: newStatus, adminRole: userRole }),
       });
 
@@ -414,7 +453,7 @@ export default function AdminDashboardPage() {
           Admin Access Only
         </h1>
         <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
-          You need administrator privileges to access the Bechedaw control
+          You need administrator privileges to access the LoopMart control
           panel.
         </p>
         <Link
@@ -465,7 +504,7 @@ export default function AdminDashboardPage() {
     if (status === "delivered") {
       return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300";
     }
-    if (status === "confirmed") {
+    if (status === "shipped" || status === "confirmed") {
       return "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300";
     }
     if (status === "cancelled") {
@@ -1016,6 +1055,7 @@ export default function AdminDashboardPage() {
                             >
                               <option value="pending">pending</option>
                               <option value="confirmed">confirmed</option>
+                              <option value="shipped">shipped</option>
                               <option value="delivered">delivered</option>
                               <option value="cancelled">cancelled</option>
                             </select>

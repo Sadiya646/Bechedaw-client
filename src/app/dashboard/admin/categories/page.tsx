@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -15,7 +15,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -66,6 +65,17 @@ export default function AdminCategoriesPage() {
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isAdmin = userRole === "admin";
+  const userId = session?.user?.id;
+
+  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      ...(userId ? { "x-user-id": userId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
 
   const loadCategories = async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -177,6 +187,7 @@ export default function AdminCategoriesPage() {
 
     setSaving(true);
     try {
+      const headers = await getAuthHeaders(true);
       const payload = {
         name: name.trim(),
         slug: (slug || toSlug(name)).trim(),
@@ -191,7 +202,8 @@ export default function AdminCategoriesPage() {
           `${API_URL}/api/admin/categories/${editingId}`,
           {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers,
             body: JSON.stringify(payload),
           }
         );
@@ -207,7 +219,8 @@ export default function AdminCategoriesPage() {
       } else {
         const res = await fetch(`${API_URL}/api/admin/categories`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          headers,
           body: JSON.stringify(payload),
         });
         const data = await res.json().catch(() => ({}));
@@ -230,8 +243,11 @@ export default function AdminCategoriesPage() {
   const handleDelete = async (id: string) => {
     setBusyId(id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/admin/categories/${id}`, {
         method: "DELETE",
+        credentials: "include",
+        headers,
       });
       if (!res.ok) throw new Error("Failed");
       setCategories((prev) => prev.filter((c) => c._id !== id));
@@ -307,14 +323,14 @@ export default function AdminCategoriesPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand">
-                <Sparkles className="h-3.5 w-3.5" />
+                
                 Category Studio
               </div>
               <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
                 Manage Categories
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Create, edit, delete, and upload cover images for Bechedaw
+                Create, edit, delete, and upload cover images for LoopMart
                 marketplace categories.
               </p>
             </div>

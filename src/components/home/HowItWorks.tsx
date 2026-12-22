@@ -40,7 +40,7 @@ export default function HowItWorks() {
       <div className="container-page">
         <div className="mx-auto mb-12 max-w-2xl text-center">
           <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            How Bechedaw.com Works
+            How LoopMart.com Works
           </h2>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
             Buy and sell pre-owned goods safely in four simple steps.

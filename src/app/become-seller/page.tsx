@@ -135,7 +135,7 @@ export default function BecomeSellerPage() {
           Login to Become a Seller
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Sign in to your Bechedaw account to apply for a verified seller account.
+          Sign in to your LoopMart account to apply for a verified seller account.
         </p>
         <Link
           href="/login"
@@ -223,7 +223,7 @@ export default function BecomeSellerPage() {
             Become a Verified Seller
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sell your pre-owned or new items safely across Bangladesh on Bechedaw.
+            Sell your pre-owned or new items safely across Bangladesh on LoopMart.
           </p>
         </div>
 

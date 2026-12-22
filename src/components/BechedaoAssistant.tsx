@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-  Sparkles,
   Tag,
   X,
   Zap,
@@ -31,7 +30,7 @@ const ASSISTANT_NAME = "Maya";
 const INITIAL_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
-  content: `Hi there! 👋 I'm **${ASSISTANT_NAME}**, your personal Bechedaw shopping assistant. Looking for a phone, laptop, or furniture? Ask me anything — I can even share direct product links!`,
+  content: `Hi there! 👋 I'm **${ASSISTANT_NAME}**, your personal LoopMart shopping assistant. Looking for a phone, laptop, or furniture? Ask me anything — I can even share direct product links!`,
   time: getTime(),
 };
 
@@ -41,7 +40,7 @@ const QUICK_PROMPTS = [
   { label: "How to become a seller?", icon: ShieldCheck },
 ];
 
-export default function BechedawAssistant() {
+export default function LoopMartAssistant() {
   const [open, setOpen] = useState(false);
   const [showHint, setShowHint] = useState(true);
   const [input, setInput] = useState("");
@@ -271,13 +270,6 @@ export default function BechedawAssistant() {
                     }}
                   >
                     {ASSISTANT_NAME}
-                    <Sparkles
-                      style={{
-                        width: "13px",
-                        height: "13px",
-                        color: "#fde047",
-                      }}
-                    />
                   </div>
                   <div
                     style={{
@@ -616,7 +608,7 @@ export default function BechedawAssistant() {
                   marginTop: "6px",
                 }}
               >
-                Powered by {ASSISTANT_NAME} · Live Bechedaw Listings
+                Powered by {ASSISTANT_NAME} · Live LoopMart Listings
               </div>
             </form>
           </div>

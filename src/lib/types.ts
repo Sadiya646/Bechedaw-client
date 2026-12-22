@@ -30,7 +30,7 @@ export interface User {
 }
 
 export interface Category {
-  slug: string;
+  slug?: string;
   _id: string;
   name: string;
   description: string;

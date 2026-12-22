@@ -11,7 +11,7 @@ export const mockUsers: User[] = [
   {
     _id: "usr_admin_1",
     name: "Tariq Rahman",
-    email: "admin@bechedaw.com",
+    email: "admin@LoopMart.com",
     profileImage: "https://api.dicebear.com/9.x/avataaars/svg?seed=Tariq",
     phone: "+8801711000001",
     address: "Gulshan 2, Dhaka",
@@ -25,7 +25,7 @@ export const mockUsers: User[] = [
   {
     _id: "usr_seller_1",
     name: "Rafiq Tech Hub",
-    email: "seller@bechedaw.com",
+    email: "seller@LoopMart.com",
     profileImage: "https://api.dicebear.com/9.x/avataaars/svg?seed=Rafiq",
     phone: "+8801811000002",
     address: "Mirpur 10, Dhaka",
@@ -41,7 +41,7 @@ export const mockUsers: User[] = [
   {
     _id: "usr_buyer_1",
     name: "Nusrat Jahan",
-    email: "buyer@bechedaw.com",
+    email: "buyer@LoopMart.com",
     profileImage: "https://api.dicebear.com/9.x/avataaars/svg?seed=Nusrat",
     phone: "+8801911000003",
     address: "Dhanmondi 27, Dhaka",

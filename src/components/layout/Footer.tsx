@@ -11,22 +11,25 @@ export default function Footer() {
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    toast.success("Subscribed to Bechedaw.com updates!");
+    toast.success("Subscribed to LoopMart.com updates!");
     setEmail("");
   };
 
   return (
-    <footer className="border-t border-border bg-[#0b1f12] text-slate-200">
+    <footer
+      id="contact"
+      className="scroll-mt-24 border-t border-border bg-[#0b1f12] text-slate-200"
+    >
       <div className="container-page py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand Column */}
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white font-bold text-lg">
-                B
+                L
               </div>
               <span className="font-display text-xl font-extrabold tracking-tight text-white">
-                Bechedaw<span className="text-brand-lime">.com</span>
+                LoopMart<span className="text-brand-lime">.com</span>
               </span>
             </Link>
             <p className="text-sm leading-relaxed text-slate-400">
@@ -103,12 +106,12 @@ export default function Footer() {
             </h3>
             <ul className="space-y-2.5 text-sm text-slate-400">
               <li>
-                <Link href="/about" className="hover:text-brand-lime transition">
+                <Link href="/#about" className="hover:text-brand-lime transition">
                   About Us
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-brand-lime transition">
+                <Link href="/#contact" className="hover:text-brand-lime transition">
                   Contact Us
                 </Link>
               </li>
@@ -119,7 +122,7 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2 pt-1">
                 <Mail className="h-4 w-4 text-brand-lime shrink-0" />
-                <span>support@bechedaw.com</span>
+                <span>support@loopmart.com</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-brand-lime shrink-0" />
@@ -161,7 +164,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <p>© 2026 Bechedaw.com. All rights reserved.</p>
+          <p>© 2026 Loopmart.com. All rights reserved.</p>
           <p>Verified Community Marketplace • Bangladesh</p>
         </div>
       </div>

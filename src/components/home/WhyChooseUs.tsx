@@ -5,7 +5,6 @@ import {
   ShieldAlert,
   CreditCard,
   MessageSquareQuote,
-  Sparkles,
 } from "lucide-react";
 
 const benefits = [
@@ -36,8 +35,7 @@ const benefits = [
   {
     title: "AI Shopping Assistant",
     description:
-      "Ask Bechedaw AI in natural language to find items matching your exact budget.",
-    icon: Sparkles,
+      "Ask LoopMart AI in natural language to find items matching your exact budget.",
   },
 ];
 
@@ -46,7 +44,7 @@ export default function WhyChooseUs() {
     <section className="container-page py-16">
       <div className="mx-auto mb-12 max-w-2xl text-center">
         <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-          Why Choose Bechedaw.com?
+          Why Choose LoopMart.com?
         </h2>
         <p className="mt-2 text-sm text-muted-foreground sm:text-base">
           Built to replace chaotic social media buy-and-sell groups with trust.
@@ -61,9 +59,11 @@ export default function WhyChooseUs() {
               key={item.title}
               className="flex items-start gap-4 rounded-xl border border-border bg-card p-6 shadow-sm card-hover"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-                <Icon className="h-5 w-5" />
-              </div>
+              {Icon && (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                  <Icon className="h-5 w-5" />
+                </div>
+              )}
               <div>
                 <h3 className="font-display text-base font-bold text-foreground">
                   {item.title}

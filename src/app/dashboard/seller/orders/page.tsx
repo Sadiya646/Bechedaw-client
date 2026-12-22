@@ -185,7 +185,7 @@ export default function BuyerOrdersPage() {
             No orders yet
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Browse listings on Bechedaw and place your first order!
+            Browse listings on LoopMart and place your first order!
           </p>
           <Link
             href="/listings"

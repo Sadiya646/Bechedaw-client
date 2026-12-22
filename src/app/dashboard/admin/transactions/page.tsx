@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import {
   ArrowLeft,
   CreditCard,
@@ -30,20 +30,33 @@ interface Transaction {
 }
 
 export default function AdminTransactionsPage() {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (isPending) return;
+    if (!session?.user?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError("Admin login required to view transactions.");
+      setLoading(false);
+      return;
+    }
+
     const fetchTransactions = async () => {
-      if (!session?.user?.id) return;
       setLoading(true);
       setError("");
       try {
+        const { data: tokenData } = await authClient.token();
+        const token = tokenData?.token;
+
         const res = await fetch(`${API_URL}/api/admin/transactions`, {
-          headers: { "x-user-id": session.user.id },
+          headers: {
+            "x-user-id": session.user.id,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           credentials: "include",
           cache: "no-store",
         });
@@ -58,7 +71,7 @@ export default function AdminTransactionsPage() {
     };
 
     fetchTransactions();
-  }, [session?.user?.id]);
+  }, [session?.user?.id, isPending]);
 
   const filtered = transactions.filter((t) => {
     const q = search.trim().toLowerCase();
@@ -120,7 +133,7 @@ export default function AdminTransactionsPage() {
         />
       </div>
 
-      {loading ? (
+      {isPending || loading ? (
         <div className="flex min-h-[40vh] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-brand" />
         </div>

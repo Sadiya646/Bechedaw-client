@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
+import { authClient, useSession } from "@/lib/auth-client";
+import SellerReviewsSection from "@/components/SellerReviewsSection";
 import {
   ArrowRight,
   CheckCircle2,
@@ -11,7 +13,6 @@ import {
   Package,
   PlusCircle,
   ShoppingBag,
-  Sparkles,
   Store,
   TrendingUp,
   Truck,
@@ -44,6 +45,7 @@ interface SellerOrder {
 }
 
 export default function SellerDashboardPage() {
+  const router = useRouter();
   const { data: session, isPending } = useSession();
   const [listings, setListings] = useState<SellerListing[]>([]);
   const [orders, setOrders] = useState<SellerOrder[]>([]);
@@ -54,8 +56,20 @@ export default function SellerDashboardPage() {
     | undefined;
   const sellerId = user?.id;
 
+  // Auth & RBAC Redirect Guard
   useEffect(() => {
-    if (!sellerId) {
+    if (isPending) return;
+    if (!session?.user) {
+      router.replace("/login");
+      return;
+    }
+    if (user?.role !== "seller") {
+      router.replace("/unauthorized");
+    }
+  }, [isPending, session, user?.role, router]);
+
+  useEffect(() => {
+    if (!sellerId || user?.role !== "seller") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!isPending) setLoading(false);
       return;
@@ -63,9 +77,25 @@ export default function SellerDashboardPage() {
 
     const loadData = async () => {
       try {
+        const { data: tokenData } = await authClient.token();
+        const token = tokenData?.token;
+
+        const headers: HeadersInit = {
+          "x-user-id": sellerId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        };
+
         const [lRes, oRes] = await Promise.all([
-          fetch(`${API_URL}/api/seller/listings/${sellerId}`, { cache: "no-store" }),
-          fetch(`${API_URL}/api/orders/seller/${sellerId}`, { cache: "no-store" }),
+          fetch(`${API_URL}/api/seller/listings/${sellerId}`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
+          fetch(`${API_URL}/api/orders/seller/${sellerId}`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
         ]);
         const lData = lRes.ok ? await lRes.json() : [];
         const oData = oRes.ok ? await oRes.json() : [];
@@ -80,9 +110,9 @@ export default function SellerDashboardPage() {
     };
 
     loadData();
-  }, [sellerId, isPending]);
+  }, [sellerId, user?.role, isPending]);
 
-  if (isPending || loading) {
+  if (isPending || loading || !session?.user || user?.role !== "seller") {
     return (
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
@@ -93,8 +123,8 @@ export default function SellerDashboardPage() {
     );
   }
 
-  // Pending seller guard
-  if (user?.role === "seller" && user?.sellerStatus === "pending") {
+  // Pending / Rejected seller guard
+  if (user.sellerStatus === "pending") {
     return (
       <div className="container-page max-w-2xl py-20 text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
@@ -106,6 +136,29 @@ export default function SellerDashboardPage() {
         <p className="mt-2 text-sm text-muted-foreground">
           Your seller application is currently under review by the admin team.
           Once approved, you will be able to post listings and manage sales here.
+        </p>
+        <Link
+          href="/"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition"
+        >
+          Back to Home
+        </Link>
+      </div>
+    );
+  }
+
+  if (user.sellerStatus === "rejected") {
+    return (
+      <div className="container-page max-w-2xl py-20 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-500/15 text-red-600">
+          <AlertCircle className="h-8 w-8" />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-extrabold text-foreground">
+          Seller Application Rejected
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Unfortunately, your seller application was not approved. Please contact
+          support or update your details and try again.
         </p>
         <Link
           href="/"
@@ -146,7 +199,6 @@ export default function SellerDashboardPage() {
             </span>
             <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
               Welcome back, {user?.name || "Seller"}
-              <Sparkles className="h-5 w-5 text-amber-300" />
             </h1>
             <p className="mt-1 text-sm text-emerald-100/80">
               Monitor your listings, incoming buyer orders, and store revenue at a glance.
@@ -167,6 +219,13 @@ export default function SellerDashboardPage() {
             >
               <ShoppingBag className="h-4 w-4" />
               My Sales ({orders.length})
+            </Link>
+            <Link
+              href="/dashboard/seller/purchases"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+            >
+              <Package className="h-4 w-4" />
+              My Purchases
             </Link>
           </div>
         </div>
@@ -362,6 +421,9 @@ export default function SellerDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Live Authentic Buyer Reviews */}
+      {sellerId && <SellerReviewsSection sellerId={sellerId} />}
     </div>
   );
 }

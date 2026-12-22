@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -15,7 +15,6 @@ import {
   Phone,
   Search,
   ShoppingBag,
-  Sparkles,
   Truck,
   User,
   Wallet,
@@ -92,8 +91,16 @@ export default function SellerSalesPage() {
     if (!sellerId) return;
     setLoading(true);
     try {
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
+
       const res = await fetch(`${API_URL}/api/orders/seller/${sellerId}`, {
         cache: "no-store",
+        credentials: "include",
+        headers: {
+          "x-user-id": sellerId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
       if (!res.ok) throw new Error("Failed to load sales");
       const data = await res.json();
@@ -118,16 +125,20 @@ export default function SellerSalesPage() {
 
   const updateOrderStatus = async (
     orderId: string,
-    newStatus: "shipped" | "delivered"
+    newStatus: "confirmed" | "shipped" | "delivered"
   ) => {
     if (!sellerId) return;
     setBusyId(orderId);
     try {
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
+
       const res = await fetch(`${API_URL}/api/orders/${orderId}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           "x-user-id": sellerId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         credentials: "include",
         body: JSON.stringify({ status: newStatus }),
@@ -201,7 +212,7 @@ export default function SellerSalesPage() {
             </Link>
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl flex items-center gap-2">
               My Sales & Orders
-              <Sparkles className="h-5 w-5 text-amber-300" />
+              
             </h1>
             <p className="mt-1 text-sm text-emerald-100/80">
               Track buyer payments, verify shipping details, and dispatch orders fast.
@@ -373,8 +384,20 @@ export default function SellerSalesPage() {
 
                   {/* Right Actions */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {(order.status === "pending" ||
-                      order.status === "confirmed") && (
+                    {order.status === "pending" && (
+                      <button
+                        disabled={busyId === order._id}
+                        onClick={() => updateOrderStatus(order._id, "confirmed")}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        {busyId === order._id
+                          ? "Updating..."
+                          : "Confirm Order"}
+                      </button>
+                    )}
+
+                    {order.status === "confirmed" && (
                       <button
                         disabled={busyId === order._id}
                         onClick={() => updateOrderStatus(order._id, "shipped")}

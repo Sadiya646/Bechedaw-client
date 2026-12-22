@@ -2,35 +2,25 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   CheckCircle2,
   Loader2,
-  MessageSquarePlus,
-  Package,
+  MessageSquare,
+  Send,
+  ShoppingBag,
   Star,
 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-interface OrderItem {
+interface BuyerReview {
   _id: string;
-  listingId: string;
-  listingTitle: string;
-  listingImage?: string;
-  price: number;
-  sellerId: string;
-  sellerName?: string;
-  status: string;
-  createdAt?: string;
-}
-
-interface ReviewItem {
-  _id: string;
-  orderId: string;
-  listingId: string;
+  orderId?: string;
+  listingId?: string;
   listingTitle?: string;
   sellerName?: string;
   rating: number;
@@ -38,85 +28,103 @@ interface ReviewItem {
   createdAt?: string;
 }
 
-export default function MyReviewsPage() {
+interface BuyerOrder {
+  _id: string;
+  listingId?: string;
+  listingTitle?: string;
+  title?: string;
+  sellerId?: string;
+  sellerName?: string;
+  status: string;
+}
+
+export default function UserReviewsPage() {
+  const router = useRouter();
   const { data: session, isPending } = useSession();
-  const [deliveredOrders, setDeliveredOrders] = useState<OrderItem[]>([]);
-  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+
+  const user = session?.user as { id: string; name?: string } | undefined;
+  const userId = user?.id;
+
+  const [reviews, setReviews] = useState<BuyerReview[]>([]);
+  const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [rating, setRating] = useState<number>(5);
-  const [comment, setComment] = useState<string>("");
+  // Quick review form state
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const userId = session?.user?.id;
+  // Auth Guard
+  useEffect(() => {
+    if (isPending) return;
+    if (!session?.user) {
+      router.replace("/login");
+    }
+  }, [isPending, session, router]);
 
-  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
-    const { data: tokenData } = await authClient.token();
-    const token = tokenData?.token;
-    return {
-      ...(includeJson ? { "Content-Type": "application/json" } : {}),
-      ...(userId ? { "x-user-id": userId } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
-    if (!userId) return;
-    setLoading(true);
+  const loadData = async (uid: string) => {
     try {
-      const headers = await getAuthHeaders();
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
 
-      const [ordersRes, reviewsRes] = await Promise.all([
-        fetch(`${API_URL}/api/orders/buyer/${userId}`, {
+      const headers: HeadersInit = {
+        "x-user-id": uid,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+
+      const [rRes, oRes] = await Promise.all([
+        fetch(`${API_URL}/api/reviews/user/${uid}`, {
           cache: "no-store",
           credentials: "include",
           headers,
         }),
-        fetch(`${API_URL}/api/reviews/buyer/${userId}`, {
+        fetch(`${API_URL}/api/orders/buyer/${uid}`, {
           cache: "no-store",
           credentials: "include",
           headers,
-        }).catch(() => null),
+        }),
       ]);
 
-      const ordersData = ordersRes.ok ? await ordersRes.json() : [];
-      const orderList: OrderItem[] = Array.isArray(ordersData)
-        ? ordersData
-        : [];
-      setDeliveredOrders(
-        orderList.filter((o) => (o.status || "").toLowerCase() === "delivered")
-      );
+      const rData = rRes.ok ? await rRes.json() : [];
+      const oData = oRes.ok ? await oRes.json() : [];
 
-      if (reviewsRes && reviewsRes.ok) {
-        const revData = await reviewsRes.json();
-        setReviews(Array.isArray(revData) ? revData : []);
-      } else {
-        setReviews([]);
-      }
+      setReviews(Array.isArray(rData) ? rData : []);
+      setOrders(Array.isArray(oData) ? oData : []);
     } catch {
-      toast.error("Could not load reviews data.");
+      setReviews([]);
+      setOrders([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (userId) {
+    if (!userId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      loadData();
-    } else if (!isPending) {
-      setLoading(false);
+      if (!isPending) setLoading(false);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadData(userId);
   }, [userId, isPending]);
 
-  const reviewedOrderIds = new Set(reviews.map((r) => String(r.orderId)));
-  const pendingOrders = deliveredOrders.filter(
-    (o) => !reviewedOrderIds.has(String(o._id))
+  // Delivered orders that haven't been reviewed yet
+  const reviewedOrderIds = new Set(
+    reviews.map((r) => String(r.orderId || ""))
+  );
+  const pendingReviewOrders = orders.filter(
+    (o) => o.status === "delivered" && !reviewedOrderIds.has(String(o._id))
   );
 
-  const handleSubmitReview = async (order: OrderItem) => {
+  const avgRating =
+    reviews.length > 0
+      ? (
+          reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+          reviews.length
+        ).toFixed(1)
+      : "0.0";
+
+  const handleSubmitReview = async (order: BuyerOrder) => {
     if (!userId) return;
     if (!comment.trim()) {
       toast.error("Please write a short review comment.");
@@ -125,19 +133,22 @@ export default function MyReviewsPage() {
 
     setSubmitting(true);
     try {
-      const headers = await getAuthHeaders(true);
+      const { data: tokenData } = await authClient.token();
+      const token = tokenData?.token;
+
       const res = await fetch(`${API_URL}/api/reviews`, {
         method: "POST",
         credentials: "include",
-        headers,
+        headers: {
+          "Content-Type": "application/json",
+          "x-user-id": userId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           orderId: order._id,
           listingId: order.listingId,
-          listingTitle: order.listingTitle,
           sellerId: order.sellerId,
-          sellerName: order.sellerName || "Seller",
           reviewerId: userId,
-          reviewerName: session?.user?.name || "Buyer",
           rating,
           comment: comment.trim(),
         }),
@@ -145,35 +156,23 @@ export default function MyReviewsPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data.error || "Could not submit review.");
+        toast.error(data?.error || data?.message || "Failed to submit review.");
         return;
       }
 
-      toast.success("Review submitted! Thank you for your feedback.");
-      setReviews((prev) => [
-        {
-          _id: data._id || String(Date.now()),
-          orderId: order._id,
-          listingId: order.listingId,
-          listingTitle: order.listingTitle,
-          sellerName: order.sellerName || "Seller",
-          rating,
-          comment: comment.trim(),
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      setSelectedOrderId(null);
+      toast.success("Review submitted successfully!");
+      setActiveOrderId(null);
       setRating(5);
       setComment("");
+      await loadData(userId);
     } catch {
-      toast.error("Network error while submitting review.");
+      toast.error("Could not submit review. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (isPending || loading) {
+  if (isPending || loading || !session?.user) {
     return (
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
@@ -186,176 +185,244 @@ export default function MyReviewsPage() {
 
   return (
     <div className="container-page max-w-5xl py-8 space-y-6">
-      <div>
-        <Link
-          href="/dashboard/orders"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-brand transition"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to My Orders
-        </Link>
-        <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-          My Reviews
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Rate delivered orders and view your past feedback.
-        </p>
+      {/* Back Link */}
+      <Link
+        href="/dashboard/user"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Dashboard
+      </Link>
+
+      {/* Dark-Emerald Hero Header */}
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-900 p-6 sm:p-8 text-white shadow-lg">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-400/15 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-amber-400/15 blur-2xl" />
+
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-emerald-200 backdrop-blur-sm">
+              <MessageSquare className="h-3.5 w-3.5" />
+              Buyer Feedback
+            </span>
+            <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              My Reviews
+            </h1>
+            <p className="mt-1 text-sm text-emerald-100/80">
+              Rate your delivered orders and help the LoopMart community shop
+              safely.
+            </p>
+          </div>
+
+          <Link
+            href="/dashboard/orders"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition self-start sm:self-auto"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            View My Orders
+          </Link>
+        </div>
+
+        {/* 3 KPI Cards */}
+        <div className="relative mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-emerald-200 text-[11px] font-bold uppercase tracking-wider">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Reviews Submitted
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">{reviews.length}</p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-amber-200 text-[11px] font-bold uppercase tracking-wider">
+              <Star className="h-3.5 w-3.5" />
+              Average Rating Given
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">{avgRating} / 5</p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div className="flex items-center gap-2 text-sky-200 text-[11px] font-bold uppercase tracking-wider">
+              <MessageSquare className="h-3.5 w-3.5" />
+              Ready to Review
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold">
+              {pendingReviewOrders.length}
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Delivered Orders Ready to Review */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
-        <h2 className="font-display text-lg font-bold text-foreground">
-          Delivered Orders Ready to Review
-        </h2>
+      {/* Delivered Orders Waiting for Review */}
+      {pendingReviewOrders.length > 0 && (
+        <div className="rounded-3xl border border-amber-200/60 bg-card p-6 shadow-sm space-y-4">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-foreground">
+              Delivered Orders Ready to Review
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Each delivered order can be reviewed once.
+            </p>
+          </div>
 
-        {pendingOrders.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            You have no delivered orders waiting for a review.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {pendingOrders.map((order) => {
-              const isOpen = selectedOrderId === order._id;
-              return (
-                <div
-                  key={order._id}
-                  className="rounded-2xl border border-border bg-background p-4 space-y-4"
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-muted">
-                        {order.listingImage ? (
-                          <img
-                            src={order.listingImage}
-                            alt={order.listingTitle}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <Package className="h-5 w-5 opacity-40" />
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-bold text-foreground">
-                          {order.listingTitle}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Seller: {order.sellerName || "Seller"} · ৳{" "}
-                          {Number(order.price || 0).toLocaleString("en-BD")}
-                        </p>
-                      </div>
-                    </div>
+          <div className="space-y-3">
+            {pendingReviewOrders.map((order) => (
+              <div
+                key={order._id}
+                className="rounded-2xl border border-border/80 bg-background p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-foreground">
+                      {order.listingTitle || order.title || "Delivered Order"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Seller: {order.sellerName || "LoopMart Seller"}
+                    </p>
+                  </div>
 
+                  {activeOrderId !== order._id && (
                     <button
                       onClick={() => {
-                        setSelectedOrderId(isOpen ? null : order._id);
+                        setActiveOrderId(order._id);
                         setRating(5);
                         setComment("");
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white hover:bg-brand-dark transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition cursor-pointer"
                     >
-                      <MessageSquarePlus className="h-4 w-4" />
-                      {isOpen ? "Cancel" : "Write a Review"}
+                      <Star className="h-3.5 w-3.5" />
+                      Write Review
                     </button>
-                  </div>
-
-                  {isOpen && (
-                    <div className="border-t border-border pt-4 space-y-3">
-                      <div>
-                        <p className="mb-1.5 text-xs font-bold text-foreground">
-                          Your Rating
-                        </p>
-                        <div className="flex items-center gap-1">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              onClick={() => setRating(star)}
-                              className="p-1 cursor-pointer"
-                            >
-                              <Star
-                                className={`h-6 w-6 transition ${
-                                  star <= rating
-                                    ? "fill-amber-400 text-amber-400"
-                                    : "text-muted-foreground/40"
-                                }`}
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-bold text-foreground">
-                          Comment
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={comment}
-                          onChange={(e) => setComment(e.target.value)}
-                          placeholder="Share your experience with the product and seller..."
-                          className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm focus:border-brand focus:outline-none"
-                        />
-                      </div>
-
-                      <button
-                        disabled={submitting}
-                        onClick={() => handleSubmitReview(order)}
-                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        {submitting ? "Submitting..." : "Submit Review"}
-                      </button>
-                    </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
 
-      {/* Submitted Reviews */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
-        <h2 className="font-display text-lg font-bold text-foreground">
-          Submitted Reviews ({reviews.length})
-        </h2>
+                {activeOrderId === order._id && (
+                  <div className="space-y-3 border-t border-border pt-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-foreground">
+                        Rating:
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setRating(star)}
+                            className="p-0.5 cursor-pointer"
+                            aria-label={`Rate ${star} stars`}
+                          >
+                            <Star
+                              className={`h-5 w-5 transition ${
+                                star <= rating
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-muted-foreground/40"
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Share your experience with this product and seller..."
+                      className="w-full rounded-xl border border-input bg-card p-3 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
+                    />
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveOrderId(null)}
+                        className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleSubmitReview(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+                      >
+                        {submitting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        Submit Review
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Submitted Reviews List */}
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-extrabold text-foreground">
+            Submitted Reviews
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            All feedback you have shared on LoopMart
+          </p>
+        </div>
 
         {reviews.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            You haven't submitted any reviews yet.
-          </p>
+          <div className="rounded-2xl border border-dashed border-border py-14 text-center">
+            <Star className="mx-auto h-9 w-9 text-muted-foreground opacity-40" />
+            <p className="mt-3 text-sm font-bold text-foreground">
+              No reviews submitted yet
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Once an order is marked as delivered, you can leave a rating and
+              comment here.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-3">
-            {reviews.map((rev) => (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {reviews.map((review) => (
               <div
-                key={rev._id}
-                className="rounded-2xl border border-border bg-background p-4 space-y-2"
+                key={review._id}
+                className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background p-5 hover:border-emerald-500/40 transition"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-bold text-foreground">
-                      {rev.listingTitle || "Product"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Seller: {rev.sellerName || "Seller"}
-                    </p>
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">
+                        {review.listingTitle || "Reviewed Item"}
+                      </p>
+                      {review.sellerName && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Seller: {review.sellerName}
+                        </p>
+                      )}
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-600">
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      {review.rating}/5
+                    </span>
                   </div>
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star
-                        key={star}
-                        className={`h-4 w-4 ${
-                          star <= rev.rating
-                            ? "fill-amber-400 text-amber-400"
-                            : "text-muted-foreground/30"
-                        }`}
-                      />
-                    ))}
-                  </div>
+
+                  <p className="mt-3 text-sm leading-relaxed text-foreground/90">
+                    {review.comment}
+                  </p>
                 </div>
-                <p className="text-sm text-foreground/90">{rev.comment}</p>
+
+                {review.createdAt && (
+                  <p className="mt-4 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
+                    Posted on{" "}
+                    {new Date(review.createdAt).toLocaleDateString("en-BD", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </p>
+                )}
               </div>
             ))}
           </div>

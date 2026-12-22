@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession, signOut } from "@/lib/auth-client";
+import { authClient, useSession, signOut } from "@/lib/auth-client";
 import {
   Search,
   Menu,
@@ -68,6 +68,8 @@ export default function Navbar() {
   const [categories, setCategories] = useState<NavCategory[]>(mockCategories);
   const [profileImage, setProfileImage] = useState("");
   const [profileName, setProfileName] = useState("");
+  const [wishlistCount, setWishlistCount] = useState(0);
+  const [orderCount, setOrderCount] = useState(0);
 
   const user = session?.user as
     | {
@@ -119,6 +121,60 @@ export default function Navbar() {
       })
       .catch(() => {});
   }, [user?.id, user?.image, user?.name]);
+
+  // Fetch live Wishlist & Orders count for Buyer
+  useEffect(() => {
+    if (!user?.id || !isBuyer) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWishlistCount(0);
+      setOrderCount(0);
+      return;
+    }
+
+    const fetchCounts = async () => {
+      try {
+        const { data: tokenData } = await authClient.token();
+        const token = tokenData?.token;
+
+        const headers: HeadersInit = {
+          "x-user-id": user.id,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        };
+
+        const [wRes, oRes] = await Promise.all([
+          fetch(`${API_URL}/api/wishlist/${user.id}`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
+          fetch(`${API_URL}/api/orders/buyer/${user.id}`, {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }),
+        ]);
+
+        if (wRes.ok) {
+          const wData = await wRes.json();
+          setWishlistCount(Array.isArray(wData) ? wData.length : 0);
+        } else {
+          console.log("Wishlist count API error:", wRes.status);
+        }
+
+        if (oRes.ok) {
+          const oData = await oRes.json();
+          const oList = Array.isArray(oData) ? oData : oData?.orders || [];
+          setOrderCount(oList.length);
+        } else {
+          console.log("Orders count API error:", oRes.status);
+        }
+      } catch (err) {
+        console.log("Count fetch failed:", err);
+      }
+    };
+
+    fetchCounts();
+  }, [user?.id, isBuyer, pathname]);
 
   const handleLogout = async () => {
     await signOut();
@@ -407,10 +463,17 @@ export default function Navbar() {
                               <Link
                                 href="/dashboard/orders"
                                 onClick={() => setAccountOpen(false)}
-                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                                className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
                               >
-                                <ShoppingBag className="h-4 w-4 text-emerald-600" />
-                                My Orders
+                                <span className="flex items-center gap-3">
+                                  <ShoppingBag className="h-4 w-4 text-emerald-600" />
+                                  My Orders
+                                </span>
+                                {orderCount > 0 && (
+                                  <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                    {orderCount}
+                                  </span>
+                                )}
                               </Link>
                               <Link
                                 href="/dashboard/user/reviews"
@@ -423,10 +486,17 @@ export default function Navbar() {
                               <Link
                                 href="/wishlist"
                                 onClick={() => setAccountOpen(false)}
-                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                                className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
                               >
-                                <Heart className="h-4 w-4 text-emerald-600" />
-                                Wishlist
+                                <span className="flex items-center gap-3">
+                                  <Heart className="h-4 w-4 text-emerald-600" />
+                                  Wishlist
+                                </span>
+                                {wishlistCount > 0 && (
+                                  <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                                    {wishlistCount}
+                                  </span>
+                                )}
                               </Link>
                             </>
                           )}
@@ -465,17 +535,31 @@ export default function Navbar() {
                   <>
                     <Link
                       href="/wishlist"
-                      className="flex flex-col items-center gap-0.5 text-slate-600 hover:text-emerald-600 transition"
+                      className="relative flex flex-col items-center gap-0.5 text-slate-600 hover:text-emerald-600 transition"
                     >
-                      <Heart className="h-5 w-5" />
+                      <div className="relative">
+                        <Heart className="h-5 w-5" />
+                        {wishlistCount > 0 && (
+                          <span className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white">
+                            {wishlistCount > 99 ? "99+" : wishlistCount}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold">Wishlist</span>
                     </Link>
 
                     <Link
                       href="/dashboard/orders"
-                      className="flex flex-col items-center gap-0.5 text-slate-600 hover:text-emerald-600 transition"
+                      className="relative flex flex-col items-center gap-0.5 text-slate-600 hover:text-emerald-600 transition"
                     >
-                      <ShoppingBag className="h-5 w-5" />
+                      <div className="relative">
+                        <ShoppingBag className="h-5 w-5" />
+                        {orderCount > 0 && (
+                          <span className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white">
+                            {orderCount > 99 ? "99+" : orderCount}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold">Orders</span>
                     </Link>
                   </>
@@ -737,16 +821,26 @@ export default function Navbar() {
                     <Link
                       href="/wishlist"
                       onClick={() => setMobileOpen(false)}
-                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                      className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
                     >
-                      Wishlist
+                      <span>Wishlist</span>
+                      {wishlistCount > 0 && (
+                        <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {wishlistCount}
+                        </span>
+                      )}
                     </Link>
                     <Link
                       href="/dashboard/orders"
                       onClick={() => setMobileOpen(false)}
-                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                      className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
                     >
-                      My Orders
+                      <span>My Orders</span>
+                      {orderCount > 0 && (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {orderCount}
+                        </span>
+                      )}
                     </Link>
                     <Link
                       href="/dashboard/user/reviews"

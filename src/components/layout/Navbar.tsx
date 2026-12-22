@@ -140,7 +140,7 @@ export default function Navbar() {
   const getDashboardHref = (role: string) => {
     if (role === "admin") return "/dashboard/admin";
     if (role === "seller") return "/dashboard/seller";
-    return "/dashboard/orders";
+    return "/dashboard/user";
   };
 
   const displayName = profileName || user?.name || "Profile";

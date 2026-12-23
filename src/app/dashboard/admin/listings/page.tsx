@@ -48,7 +48,7 @@ export default function AdminListingsPage() {
   const loadListings = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/listings?limit=100`, {
+      const res = await fetch(`${API_URL}/api/listings?includeAll=true&limit=100`, {
         cache: "no-store",
       });
       const data = await res.json();

@@ -69,12 +69,18 @@ export default function AdminAnalyticsPage() {
       try {
         const res = await fetch(`${API_URL}/api/admin/analytics`, {
           cache: "no-store",
+          credentials: "include",
         });
-        if (!res.ok) throw new Error("Failed to load analytics");
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to load analytics");
+        }
         setData(await res.json());
-      } catch {
+      } catch (err) {
         setError(
-          "Could not load analytics from server. Make sure backend is running."
+          err instanceof Error
+            ? err.message
+            : "Could not load analytics from server. Make sure backend is running."
         );
       } finally {
         setLoading(false);

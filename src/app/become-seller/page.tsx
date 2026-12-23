@@ -57,6 +57,7 @@ export default function BecomeSellerPage() {
       try {
         const res = await fetch(`${API_URL}/api/seller/status/${session.user.id}`, {
           cache: "no-store",
+          credentials: "include",
         });
         if (res.ok) {
           const data = await res.json();
@@ -91,6 +92,7 @@ export default function BecomeSellerPage() {
       const res = await fetch(`${API_URL}/api/seller/apply`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           userId: session.user.id,
           userName: session.user.name,

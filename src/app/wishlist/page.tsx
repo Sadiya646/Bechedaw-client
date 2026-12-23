@@ -73,6 +73,7 @@ export default function WishlistPage() {
       });
       if (!res.ok) throw new Error("Failed");
       setItems((prev) => prev.filter((i) => i.listingId !== item.listingId));
+      window.dispatchEvent(new Event("wishlist-updated"));
       toast.success("Removed from wishlist");
     } catch {
       toast.error("Could not remove item.");

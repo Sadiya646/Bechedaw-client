@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
-import { Loader2, MessageSquareWarning, Star, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { ArrowLeft, Loader2, MessageSquareWarning, Star, Trash2 } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -19,13 +22,15 @@ interface ReviewItem {
 }
 
 export default function AdminReviewsPage() {
+  const router = useRouter();
   const { data: session, isPending } = useSession();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const userId = session?.user?.id;
+  const user = session?.user as { id?: string; role?: string } | undefined;
+  const userId = user?.id;
 
   const getAuthHeaders = async (): Promise<HeadersInit> => {
     const { data: tokenData } = await authClient.token();
@@ -60,15 +65,17 @@ export default function AdminReviewsPage() {
   useEffect(() => {
     if (isPending) return;
     if (!userId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setError("Admin login required to view reviews.");
-      setLoading(false);
+      router.replace("/login");
+      return;
+    }
+    if (user?.role !== "admin") {
+      router.replace("/unauthorized");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchReviews();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, isPending]);
+  }, [userId, user?.role, isPending]);
 
   const handleDelete = async (id: string) => {
     if (!userId) return;
@@ -82,17 +89,25 @@ export default function AdminReviewsPage() {
       });
       if (!res.ok) throw new Error("Delete failed");
       setReviews((prev) => prev.filter((r) => r._id !== id));
+      toast.success("Review deleted.");
     } catch {
-      alert("Failed to delete review.");
+      toast.error("Failed to delete review.");
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="container-page py-8 space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+        <Link
+          href="/dashboard/admin"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-emerald-600 transition"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Admin Dashboard
+        </Link>
+        <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Manage Reviews
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

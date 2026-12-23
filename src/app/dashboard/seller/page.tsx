@@ -55,6 +55,8 @@ export default function SellerDashboardPage() {
     | { id: string; name: string; role?: string; sellerStatus?: string }
     | undefined;
   const sellerId = user?.id;
+  const isApprovedSeller =
+    user?.role === "seller" && user?.sellerStatus === "approved";
 
   // Auth & RBAC Redirect Guard
   useEffect(() => {
@@ -69,7 +71,8 @@ export default function SellerDashboardPage() {
   }, [isPending, session, user?.role, router]);
 
   useEffect(() => {
-    if (!sellerId || user?.role !== "seller") {
+    // Only fetch seller listings/orders once the seller is approved
+    if (!sellerId || !isApprovedSeller) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (!isPending) setLoading(false);
       return;
@@ -77,8 +80,13 @@ export default function SellerDashboardPage() {
 
     const loadData = async () => {
       try {
-        const { data: tokenData } = await authClient.token();
-        const token = tokenData?.token;
+        let token: string | undefined;
+        try {
+          const { data: tokenData } = await authClient.token();
+          token = tokenData?.token;
+        } catch {
+          token = undefined;
+        }
 
         const headers: HeadersInit = {
           "x-user-id": sellerId,
@@ -110,7 +118,7 @@ export default function SellerDashboardPage() {
     };
 
     loadData();
-  }, [sellerId, user?.role, isPending]);
+  }, [sellerId, isApprovedSeller, isPending]);
 
   if (isPending || loading || !session?.user || user?.role !== "seller") {
     return (
@@ -123,30 +131,7 @@ export default function SellerDashboardPage() {
     );
   }
 
-  // Pending / Rejected seller guard
-  if (user.sellerStatus === "pending") {
-    return (
-      <div className="container-page max-w-2xl py-20 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
-          <AlertCircle className="h-8 w-8" />
-        </div>
-        <h1 className="mt-4 font-display text-2xl font-extrabold text-foreground">
-          Seller Account Pending Approval
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Your seller application is currently under review by the admin team.
-          Once approved, you will be able to post listings and manage sales here.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition"
-        >
-          Back to Home
-        </Link>
-      </div>
-    );
-  }
-
+  // Rejected seller guard
   if (user.sellerStatus === "rejected") {
     return (
       <div className="container-page max-w-2xl py-20 text-center">
@@ -166,6 +151,35 @@ export default function SellerDashboardPage() {
         >
           Back to Home
         </Link>
+      </div>
+    );
+  }
+
+  // Pending / unapproved seller guard (blocks "pending", "none", or missing sellerStatus)
+  if (user.sellerStatus !== "approved") {
+    return (
+      <div className="container-page max-w-2xl py-20 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
+          <Clock className="h-8 w-8" />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-extrabold text-foreground">
+          Seller Account Pending Approval
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your seller application is currently under review by the admin team.
+          Once approved, you will be able to post listings and manage sales here.
+        </p>
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
+          Status: {user.sellerStatus || "pending"}
+        </div>
+        <div className="mt-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition"
+          >
+            Back to Home
+          </Link>
+        </div>
       </div>
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
@@ -45,7 +45,7 @@ const getConditionStyle = (condition?: string) => {
   return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
 };
 
-export default function ListingDetailsPage() {
+function ListingDetailsContent() {
   const params = useParams();
   const router = useRouter();
   const { data: session } = useSession();
@@ -64,7 +64,6 @@ export default function ListingDetailsPage() {
 
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
-  const isSellerAccount = userRole === "seller";
 
   const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
     const { data: tokenData } = await authClient.token();
@@ -194,6 +193,7 @@ export default function ListingDetailsPage() {
       if (!res.ok) throw new Error("Failed");
       const data: { saved: boolean; message: string } = await res.json();
       setWishlisted(data.saved);
+      window.dispatchEvent(new Event("wishlist-updated"));
       toast.success(data.message);
     } catch {
       toast.error("Failed to update wishlist.");
@@ -201,8 +201,8 @@ export default function ListingDetailsPage() {
   };
 
   const handleBuyNow = () => {
-    if (isSellerAccount) {
-      toast.error("Seller accounts are not allowed to buy items.");
+    if (isOwner) {
+      toast.error("You cannot buy your own listing.");
       return;
     }
     if (!session?.user) {
@@ -215,8 +215,8 @@ export default function ListingDetailsPage() {
   };
 
   const openSSLModal = () => {
-    if (isSellerAccount) {
-      toast.error("Seller accounts are not allowed to buy items.");
+    if (isOwner) {
+      toast.error("You cannot buy your own listing.");
       return;
     }
     if (!session?.user) {
@@ -231,6 +231,10 @@ export default function ListingDetailsPage() {
     e.preventDefault();
     if (!session?.user) {
       toast.error("Please login first to place an order.");
+      return;
+    }
+    if (isOwner) {
+      toast.error("You cannot buy your own listing.");
       return;
     }
     if (!buyerPhone.trim() || !shippingAddress.trim()) {
@@ -295,7 +299,7 @@ export default function ListingDetailsPage() {
             price={listing.price}
             listingId={listing._id}
           />
-          {!isSellerAccount && (
+          {!isOwner && (
             <button
               onClick={handleToggleWishlist}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-brand transition"
@@ -413,26 +417,21 @@ export default function ListingDetailsPage() {
                 </p>
               </div>
 
-              {isSellerAccount ? (
+              {isOwner ? (
                 <div className="mt-6 space-y-2.5">
                   <button
                     disabled
                     className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-muted py-3 text-sm font-bold text-muted-foreground"
                   >
-                    Seller accounts cannot buy items
+                    This is your own listing
                   </button>
-                  <p className="text-center text-xs text-muted-foreground">
-                    Please login with a Buyer account to purchase products.
-                  </p>
-                  {isOwner && (
-                    <Link
-                      href={`/dashboard/seller/listings/${listing._id}/edit`}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand py-2.5 text-sm font-bold text-brand hover:bg-brand hover:text-white transition"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      Edit Your Listing
-                    </Link>
-                  )}
+                  <Link
+                    href={`/dashboard/seller/listings/${listing._id}/edit`}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand py-2.5 text-sm font-bold text-brand hover:bg-brand hover:text-white transition"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Edit Your Listing
+                  </Link>
                 </div>
               ) : isSold ? (
                 <button
@@ -448,7 +447,7 @@ export default function ListingDetailsPage() {
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700"
                   >
                     <CreditCard className="h-4 w-4" />
-                    Pay Online (bKash / Nagad / Card)
+                    Pay Online
                   </button>
                   <button
                     onClick={handleBuyNow}
@@ -588,5 +587,22 @@ export default function ListingDetailsPage() {
         </section>
       )}
     </div>
+  );
+}
+
+export default function ListingDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page flex min-h-[60vh] flex-col items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            Loading listing details...
+          </p>
+        </div>
+      }
+    >
+      <ListingDetailsContent />
+    </Suspense>
   );
 }

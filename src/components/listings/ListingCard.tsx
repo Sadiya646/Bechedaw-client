@@ -69,6 +69,7 @@ export default function ListingCard({ listing }: ListingCardProps) {
 
       const data: { saved: boolean; message: string } = await res.json();
       setWishlisted(data.saved);
+      window.dispatchEvent(new Event("wishlist-updated"));
       toast.success(data.message);
     } catch {
       toast.error("Could not update wishlist.");

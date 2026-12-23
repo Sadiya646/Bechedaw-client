@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   ArrowLeft,
   Loader2,
@@ -14,6 +15,8 @@ import {
   CheckCircle2,
   ShieldCheck,
   Eye,
+  Clock,
+  XCircle,
 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
 
@@ -49,10 +52,17 @@ export default function CreateListingPage() {
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  const userRole =
-    (session?.user as { role?: string } | undefined)?.role || "user";
-  const isSeller = userRole === "seller" || userRole === "admin";
+  const user = session?.user as
+    | { id?: string; name?: string; role?: string; sellerStatus?: string }
+    | undefined;
+  const userRole = user?.role || "user";
+  const sellerStatus = user?.sellerStatus || "none";
+  const isSellerOrAdmin = userRole === "seller" || userRole === "admin";
+  const isApprovedSeller =
+    userRole === "admin" ||
+    (userRole === "seller" && sellerStatus === "approved");
 
   // Helper: Reset all form fields to empty/default
   const resetForm = (cats: CategoryOption[] = categories) => {
@@ -133,9 +143,8 @@ export default function CreateListingPage() {
       return;
     }
 
-    if (!isSeller) {
+    if (!isApprovedSeller) {
       toast.error("Only approved sellers can post ads.");
-      router.push("/become-seller");
       return;
     }
 
@@ -170,10 +179,10 @@ export default function CreateListingPage() {
         return;
       }
 
-      toast.success("Ad published successfully!");
-      resetForm(); // <-- Clear all fields before redirecting
-      router.push("/listings");
-      router.refresh();
+      toast.success("Ad submitted! Waiting for admin approval.");
+      resetForm();
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       toast.error("Network error. Make sure backend server is running.");
     } finally {
@@ -205,7 +214,8 @@ export default function CreateListingPage() {
     );
   }
 
-  if (!isSeller) {
+  // Regular buyer (not seller / not admin)
+  if (!isSellerOrAdmin) {
     return (
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
         <h1 className="font-display text-2xl font-bold text-foreground">
@@ -220,6 +230,67 @@ export default function CreateListingPage() {
         >
           Become a Seller
         </Link>
+      </div>
+    );
+  }
+
+  // Seller registered, waiting for admin approval (or rejected)
+  if (userRole === "seller" && !isApprovedSeller) {
+    const isRejected = sellerStatus === "rejected";
+    return (
+      <div className="container-page max-w-xl py-16">
+        <div
+          className={`rounded-2xl border bg-card p-8 text-center shadow-sm ${
+            isRejected ? "border-rose-200" : "border-amber-200"
+          }`}
+        >
+          <div
+            className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+              isRejected
+                ? "bg-rose-100 text-rose-700"
+                : "bg-amber-100 text-amber-700"
+            }`}
+          >
+            {isRejected ? (
+              <XCircle className="h-7 w-7" />
+            ) : (
+              <Clock className="h-7 w-7" />
+            )}
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-foreground">
+            {isRejected
+              ? "Seller Application Rejected"
+              : "Waiting for Admin Approval"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {isRejected
+              ? "Your seller application was not approved. Please contact support for more details or submit an updated application."
+              : "Your seller account is currently under review by our admin team. You will be able to create listings and manage sales once your account is approved."}
+          </p>
+          <div
+            className={`mt-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider ${
+              isRejected
+                ? "bg-rose-50 text-rose-700"
+                : "bg-amber-50 text-amber-700"
+            }`}
+          >
+            Status: {sellerStatus === "none" ? "pending" : sellerStatus}
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/dashboard/seller"
+              className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Go to Seller Dashboard
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              Back to Home
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -240,7 +311,7 @@ export default function CreateListingPage() {
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
               Post a New Ad
               <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand">
-                 Free Listing
+                Free Listing
               </span>
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -248,6 +319,37 @@ export default function CreateListingPage() {
             </p>
           </div>
         </div>
+
+        {/* Pending Approval Shadcn Alert */}
+        {submitted && (
+          <Alert className="mb-6 border-amber-500/40 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <Clock className="h-4 w-4 text-amber-600" />
+            <AlertTitle className="font-bold">
+              Ad Submitted — Waiting for Admin Approval
+            </AlertTitle>
+            <AlertDescription className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-sm">
+                Your listing has been saved as <strong>pending</strong>. Once an admin
+                approves it, it will appear on the public marketplace.
+              </span>
+              <div className="flex shrink-0 gap-2">
+                <Link
+                  href="/dashboard/seller/listings"
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 transition"
+                >
+                  View My Listings
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSubmitted(false)}
+                  className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Main 2-Column Grid */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { authClient, useSession } from "@/lib/auth-client";
@@ -35,7 +35,7 @@ interface OrderDetail {
 
 const steps = ["pending", "confirmed", "shipped", "delivered"];
 
-export default function OrderDetailsPage() {
+function OrderDetailsContent() {
   const params = useParams();
   const id = params?.id as string;
   const { data: session } = useSession();
@@ -245,7 +245,7 @@ export default function OrderDetailsPage() {
 
         {/* Actions */}
         <div className="flex flex-wrap gap-3 border-t border-border pt-4">
-          {(order.status === "shipped" || order.status === "confirmed") && (
+          {order.status === "shipped" && (
             <button
               disabled={updating}
               onClick={handleMarkDelivered}
@@ -254,6 +254,11 @@ export default function OrderDetailsPage() {
               <CheckCircle2 className="h-4 w-4" />
               {updating ? "Updating..." : "Mark as Delivered"}
             </button>
+          )}
+          {order.status === "confirmed" && (
+            <p className="text-xs font-medium text-muted-foreground">
+              Waiting for the seller to ship this item before you can mark it as delivered.
+            </p>
           )}
           {order.status === "delivered" && (
             <Link
@@ -267,5 +272,19 @@ export default function OrderDetailsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OrderDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page flex min-h-[60vh] items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" />
+        </div>
+      }
+    >
+      <OrderDetailsContent />
+    </Suspense>
   );
 }

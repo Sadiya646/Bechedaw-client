@@ -48,7 +48,7 @@ export default function HomePage() {
                 Flexible Payments
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
-                Pay safely with SSLCommerz (bKash, Nagad, Cards) or Cash on
+                Pay safely with bKash, Nagad, Cards or Cash on
                 Delivery.
               </p>
             </div>

@@ -249,12 +249,16 @@ export default function AdminCategoriesPage() {
         credentials: "include",
         headers,
       });
-      if (!res.ok) throw new Error("Failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Failed to delete category.");
+        return;
+      }
       setCategories((prev) => prev.filter((c) => c._id !== id));
       if (editingId === id) resetForm();
       toast.success("Category deleted.");
     } catch {
-      toast.error("Failed to delete category.");
+      toast.error("Network error while deleting category.");
     } finally {
       setBusyId(null);
     }
@@ -319,11 +323,10 @@ export default function AdminCategoriesPage() {
         </div>
 
         {/* Hero Banner */}
-        <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-r from-card via-card to-brand/5 p-6 sm:p-8 shadow-sm">
+        <div className="relative overflow-hidden rounded-3xl border border-border bg-linear-to-r from-card via-card to-brand/5 p-6 sm:p-8 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand">
-                
                 Category Studio
               </div>
               <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">

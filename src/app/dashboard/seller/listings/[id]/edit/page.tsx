@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -32,7 +32,7 @@ interface EditableListing {
   sellerId: string;
 }
 
-export default function EditListingPage() {
+function EditListingContent() {
   const params = useParams();
   const router = useRouter();
   const { data: session, isPending } = useSession();
@@ -50,6 +50,16 @@ export default function EditListingPage() {
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
   const isSeller = userRole === "seller" || userRole === "admin";
+
+  const getAuthHeaders = async (includeJson = false): Promise<HeadersInit> => {
+    const { data: tokenData } = await authClient.token();
+    const token = tokenData?.token;
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      ...(session?.user?.id ? { "x-user-id": session.user.id } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
 
   useEffect(() => {
     if (!id || isPending) return;
@@ -118,9 +128,11 @@ export default function EditListingPage() {
 
     setSaving(true);
     try {
+      const headers = await getAuthHeaders(true);
       const res = await fetch(`${API_URL}/api/listings/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers,
         body: JSON.stringify({
           title: title.trim(),
           price: Number(price),
@@ -336,5 +348,19 @@ export default function EditListingPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function EditListingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page flex min-h-[60vh] items-center justify-center">
+          <Loader2 className="h-7 w-7 animate-spin text-brand" />
+        </div>
+      }
+    >
+      <EditListingContent />
+    </Suspense>
   );
 }

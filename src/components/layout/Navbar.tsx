@@ -21,6 +21,8 @@ import {
   BarChart3,
   FolderKanban,
   MessageSquare,
+  Store,
+  Users,
 } from "lucide-react";
 import { mockCategories } from "@/lib/mock-data";
 
@@ -122,9 +124,9 @@ export default function Navbar() {
       .catch(() => {});
   }, [user?.id, user?.image, user?.name]);
 
-  // Fetch live Wishlist & Orders count for Buyer
+  // Fetch live Wishlist & Active Orders count for Buyer & Seller (with instant event sync)
   useEffect(() => {
-    if (!user?.id || !isBuyer) {
+    if (!user?.id || isAdmin) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setWishlistCount(0);
       setOrderCount(0);
@@ -164,7 +166,11 @@ export default function Navbar() {
         if (oRes.ok) {
           const oData = await oRes.json();
           const oList = Array.isArray(oData) ? oData : oData?.orders || [];
-          setOrderCount(oList.length);
+          const activeCount = oList.filter(
+            (o: { status?: string }) =>
+              o.status !== "delivered" && o.status !== "cancelled"
+          ).length;
+          setOrderCount(activeCount);
         } else {
           console.log("Orders count API error:", oRes.status);
         }
@@ -174,7 +180,15 @@ export default function Navbar() {
     };
 
     fetchCounts();
-  }, [user?.id, isBuyer, pathname]);
+
+    const handleWishlistUpdate = () => {
+      fetchCounts();
+    };
+    window.addEventListener("wishlist-updated", handleWishlistUpdate);
+    return () => {
+      window.removeEventListener("wishlist-updated", handleWishlistUpdate);
+    };
+  }, [user?.id, isAdmin, pathname]);
 
   const handleLogout = async () => {
     await signOut();
@@ -395,6 +409,22 @@ export default function Navbar() {
                           {isAdmin && (
                             <>
                               <Link
+                                href="/dashboard/admin/sellers"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <Store className="h-4 w-4 text-emerald-600" />
+                                Manage Sellers
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/users"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <Users className="h-4 w-4 text-emerald-600" />
+                                Manage Users
+                              </Link>
+                              <Link
                                 href="/dashboard/admin/analytics"
                                 onClick={() => setAccountOpen(false)}
                                 className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
@@ -425,6 +455,22 @@ export default function Navbar() {
                               >
                                 <FolderKanban className="h-4 w-4 text-emerald-600" />
                                 Manage Categories
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/orders"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <ShoppingBag className="h-4 w-4 text-emerald-600" />
+                                Manage Orders
+                              </Link>
+                              <Link
+                                href="/dashboard/admin/reviews"
+                                onClick={() => setAccountOpen(false)}
+                                className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-emerald-50 hover:text-emerald-700 transition"
+                              >
+                                <MessageSquare className="h-4 w-4 text-emerald-600" />
+                                Manage Reviews
                               </Link>
                             </>
                           )}
@@ -458,7 +504,7 @@ export default function Navbar() {
                             </>
                           )}
 
-                          {isBuyer && (
+                          {!isAdmin && (
                             <>
                               <Link
                                 href="/dashboard/orders"
@@ -531,7 +577,7 @@ export default function Navbar() {
                   )}
                 </div>
 
-                {isBuyer && (
+                {!isAdmin && (
                   <>
                     <Link
                       href="/wishlist"
@@ -753,6 +799,20 @@ export default function Navbar() {
                 {isAdmin && (
                   <>
                     <Link
+                      href="/dashboard/admin/sellers"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                    >
+                      Manage Sellers
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/users"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                    >
+                      Manage Users
+                    </Link>
+                    <Link
                       href="/dashboard/admin/analytics"
                       onClick={() => setMobileOpen(false)}
                       className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
@@ -779,6 +839,20 @@ export default function Navbar() {
                       className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
                     >
                       Manage Categories
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/orders"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                    >
+                      Manage Orders
+                    </Link>
+                    <Link
+                      href="/dashboard/admin/reviews"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-emerald-50"
+                    >
+                      Manage Reviews
                     </Link>
                   </>
                 )}
@@ -810,14 +884,17 @@ export default function Navbar() {
                 )}
 
                 {isBuyer && (
+                  <Link
+                    href="/become-seller"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    Become a Seller
+                  </Link>
+                )}
+
+                {!isAdmin && (
                   <>
-                    <Link
-                      href="/become-seller"
-                      onClick={() => setMobileOpen(false)}
-                      className="rounded-xl px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
-                    >
-                      Become a Seller
-                    </Link>
                     <Link
                       href="/wishlist"
                       onClick={() => setMobileOpen(false)}

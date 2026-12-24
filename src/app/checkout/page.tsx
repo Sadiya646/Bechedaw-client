@@ -46,6 +46,12 @@ function CheckoutContent() {
   const userRole =
     (session?.user as { role?: string } | undefined)?.role || "user";
 
+  const isOwner = Boolean(
+    session?.user?.id &&
+      listing?.sellerId &&
+      String(listing.sellerId) === session.user.id
+  );
+
   useEffect(() => {
     if (!listingId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -80,8 +86,8 @@ function CheckoutContent() {
       return;
     }
 
-    if (userRole === "seller") {
-      toast.error("Seller accounts are not allowed to buy items.");
+    if (isOwner) {
+      toast.error("You cannot buy your own listing.");
       return;
     }
 
@@ -170,14 +176,14 @@ function CheckoutContent() {
     );
   }
 
-  if (userRole === "seller") {
+  if (isOwner) {
     return (
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
         <h1 className="font-display text-2xl font-bold text-foreground">
-          Seller accounts cannot place orders
+          You cannot buy your own listing
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Please switch to a Buyer account to purchase items on LoopMart.
+          Browse other listings on LoopMart to place an order.
         </p>
         <Link
           href="/listings"
